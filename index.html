@@ -11,6 +11,7 @@
 <!-- voice-feeling-v2 -->
 <!-- language-fix-v3: explicit language buttons, native-script replies, recognition follows chosen language -->
 <!-- moving-daddy-v4: looping photoreal talking Daddy video, idle motion while listening, animated poster fallback -->
+<!-- ui-language-v5: compact always-visible language row, language-request intent -->
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;font-family:-apple-system,system-ui,'Segoe UI',sans-serif;background:#241408;color:#fff}
@@ -27,29 +28,34 @@
 @keyframes idleSway{0%,100%{transform:scale(1.045) translate(0,0) rotate(0deg)}33%{transform:scale(1.06) translate(-5px,-6px) rotate(-.35deg)}66%{transform:scale(1.055) translate(5px,-3px) rotate(.35deg)}}
 @keyframes talkMove{0%,100%{transform:scale(1.05) translateY(0) rotate(0deg)}25%{transform:scale(1.065) translate(-4px,-7px) rotate(-.45deg)}50%{transform:scale(1.075) translateY(-10px) rotate(0deg)}75%{transform:scale(1.065) translate(4px,-6px) rotate(.45deg)}}
 #shade{position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(0,0,0,.45),transparent 30%,transparent 55%,rgba(0,0,0,.78))}
-.top{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;z-index:3}
-.pill{display:flex;background:rgba(0,0,0,.55);border-radius:999px;padding:4px;backdrop-filter:blur(6px)}
-.pill button{border:0;background:transparent;color:#fff;padding:8px 14px;border-radius:999px;font-weight:700;font-size:15px}
+.top{position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:10px;right:10px;z-index:4}
+.topRow{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.pill{display:flex;background:rgba(0,0,0,.55);border-radius:999px;padding:3px;backdrop-filter:blur(6px)}
+.pill button{border:0;background:transparent;color:#fff;padding:6px 12px;border-radius:999px;font-weight:700;font-size:14px}
 .pill button.on{background:#e8960c;color:#241408}
-#status{background:rgba(0,0,0,.55);border-radius:999px;padding:9px 14px;font-size:13px;font-weight:600}
-.bottom{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:3}
-#chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-.chip{background:#e8960c;color:#241408;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:800}
-.chip.alt{background:rgba(0,0,0,.6);color:#fff}
-#bubble{background:rgba(255,250,240,.96);color:#33200d;border-radius:20px;padding:14px 16px;font-size:19px;line-height:1.45;max-height:32dvh;overflow:auto}
-#heard{font-size:13px;opacity:.9;margin:8px 2px;min-height:16px}
-.row{display:flex;gap:8px}
-#txt{flex:1;border:0;border-radius:999px;padding:13px 16px;font-size:16px}
-.btn{border:0;border-radius:999px;padding:13px 18px;font-weight:800;font-size:15px;background:#e8960c;color:#241408}
-.btn.ghost{background:rgba(0,0,0,.6);color:#fff}
-.modes{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
-.modes button{flex:0 0 auto;border:0;border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.18);color:#fff;font-weight:700}
-.langRow{display:flex;gap:6px;align-items:center;padding:8px 2px 0;font-size:13px;font-weight:700;flex-wrap:wrap}
-.langRow button{border:0;border-radius:999px;padding:8px 12px;background:rgba(0,0,0,.55);color:#fff;font-weight:800}
+#status{background:rgba(0,0,0,.55);border-radius:999px;padding:7px 11px;font-size:12px;font-weight:600;white-space:nowrap}
+.langRow{display:flex;gap:4px;align-items:center;margin-top:6px;font-size:12px;font-weight:700;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.langRow::-webkit-scrollbar{display:none}
+.langRow button{flex:0 0 auto;border:0;border-radius:999px;padding:6px 10px;background:rgba(0,0,0,.62);color:#fff;font-weight:800;font-size:13px}
 .langRow button.on{background:#e8960c;color:#241408}
-.voiceRow{display:flex;gap:6px;align-items:center;padding:8px 2px 0;font-size:13px;font-weight:700}
-.voiceRow button{border:0;border-radius:999px;padding:7px 12px;background:rgba(0,0,0,.55);color:#fff;font-weight:700}
+.bottom{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:3}
+#chips{display:flex;gap:5px;flex-wrap:nowrap;overflow:hidden;margin-bottom:6px}
+.chip{background:#e8960c;color:#241408;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:800;white-space:nowrap}
+.chip.alt{background:rgba(0,0,0,.6);color:#fff}
+#bubble{background:rgba(255,250,240,.96);color:#33200d;border-radius:18px;padding:10px 13px;font-size:17px;line-height:1.35;max-height:19dvh;overflow:auto}
+#heard{font-size:12px;opacity:.95;margin:5px 2px;min-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row{display:flex;gap:6px}
+#txt{flex:1;min-width:0;border:0;border-radius:999px;padding:11px 14px;font-size:16px}
+.btn{border:0;border-radius:999px;padding:11px 15px;font-weight:800;font-size:14px;background:#e8960c;color:#241408}
+.btn.ghost{background:rgba(0,0,0,.6);color:#fff}
+.controlRow{display:flex;gap:6px;align-items:center;margin-top:6px}
+.voiceRow{display:flex;gap:4px;align-items:center;font-size:11px;font-weight:700;flex:0 0 auto}
+.voiceRow button{border:0;border-radius:999px;padding:5px 8px;background:rgba(0,0,0,.55);color:#fff;font-weight:700;font-size:11px}
 .voiceRow button.on{background:#fff;color:#33200d}
+.modes{display:flex;gap:5px;overflow-x:auto;padding:0;scrollbar-width:none;flex:1}
+.modes::-webkit-scrollbar{display:none}
+.modes button{flex:0 0 auto;border:0;border-radius:999px;padding:7px 11px;background:rgba(255,255,255,.2);color:#fff;font-weight:700;font-size:13px}
+@media (max-height:760px){#bubble{font-size:16px;max-height:16dvh;padding:9px 12px}.chip{font-size:10px;padding:3px 8px}#heard{min-height:14px;margin:4px 2px}}
 #tap{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(20,10,2,.35)}
 #tap button{border:0;border-radius:999px;padding:18px 28px;font-size:20px;font-weight:900;background:#c0392b;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .petals span{position:absolute;top:-20px;width:14px;height:9px;border-radius:50%;background:#f5a623;opacity:.85;animation:fall linear infinite;z-index:2}
@@ -60,10 +66,13 @@
 <div id="app">
   <div id="scene"></div><video id="daddyVideo" muted loop playsinline autoplay preload="auto" poster="assets/home.jpg"></video><div id="shade"></div><div class="petals" id="petals"></div>
   <div class="top">
-    <div class="pill" id="who">
-      <button data-who="Sasti Kutti">Sasti</button><button data-who="both" class="on">Both</button><button data-who="Sanu Kutti">Sanu</button>
+    <div class="topRow">
+      <div class="pill" id="who">
+        <button data-who="Sasti Kutti">Sasti</button><button data-who="both" class="on">Both</button><button data-who="Sanu Kutti">Sanu</button>
+      </div>
+      <div id="status">Daddy is here</div>
     </div>
-    <div id="status">Daddy is here</div>
+    <div class="langRow" id="langRow" aria-label="Language"><button data-lang="auto">Auto</button><button data-lang="en">English</button><button data-lang="te">తెలుగు</button><button data-lang="ta">தமிழ்</button><button data-lang="hi">हिन्दी</button></div>
   </div>
   <div class="bottom">
     <div id="chips"><span class="chip" id="sceneChip">Our Pondicherry home</span><span class="chip alt" id="ageChip"></span><span class="chip alt" id="modeChip">Talk</span></div>
@@ -74,9 +83,10 @@
       <button class="btn" id="send">Send</button>
       <button class="btn ghost" id="mic">🎙 Talk</button>
     </div>
-    <div class="langRow" id="langRow"><span>Language:</span><button data-lang="auto">Auto</button><button data-lang="en">English</button><button data-lang="te">తెలుగు</button><button data-lang="ta">தமிழ்</button><button data-lang="hi">हिन्दी</button></div>
-    <div class="voiceRow"><span>Daddy voice:</span><button data-vs="warm">Warm</button><button data-vs="soft">Soft</button><button data-vs="playful">Playful</button></div>
-    <div class="modes" id="modes"></div>
+    <div class="controlRow">
+      <div class="voiceRow" aria-label="Daddy voice"><button data-vs="warm">Warm</button><button data-vs="soft">Soft</button><button data-vs="playful">Playful</button></div>
+      <div class="modes" id="modes"></div>
+    </div>
   </div>
   <div id="tap"><button id="tapBtn">Tap once — Daddy will start talking</button></div>
 </div>
@@ -155,6 +165,33 @@ const INTENTS=[
  ['play',/play|game|aata|aadukundam|vilayattu|khel|fun|dance|sing|ఆట|விளையாட்டு|खेल/i],
  ['learn',/why|what is|how|enti|enna|kya|learn|teach|animal|planet|space|ఎందుకు|ஏன்|क्यों/i],
 ];
+
+// ---- language-request intent: "Do u know tamil", "Tamil la pesu", etc. ----
+// LANG_REQUEST_START
+const LANG_NAMES={
+ ta:/\b(tamil|tamizh|thamiz|தமிழ்|tamilil|tamil-la|tamilla)\b|தமிழ்|தமிழில்/i,
+ te:/\b(telugu|telgu|తెలుగు|telugulo|telugu-lo)\b|తెలుగు|తెలుగులో/i,
+ hi:/\b(hindi|हिन्दी|हिंदी|hindi-me|hindime)\b|हिन्दी|हिंदी|हिंदी में/i,
+ en:/\b(english|angrezi|inglish)\b/i
+};
+function detectLangRequest(t){
+ const s=String(t||'').trim(); if(!s) return null;
+ let target=null;
+ for(const code of ['ta','te','hi','en']) if(LANG_NAMES[code].test(s)) {target=code;break;}
+ if(!target) return null;
+ const ask=/(do (you|u) (know|speak|talk|understand)|can (you|u) (speak|talk)|know|speak|talk|pesu|pesunga|pesalam|pesuviya|pesuveenga|matladu|matladandi|matladava|matladagalava|bolo|boliye|bol sakte|baat karo|बोलो|बात करो|పేసు|మాట్లాడు|మాట్లాడండి|பேசு|பேசுங்க|பேசுவீங்களா|தெரியுமா|తెలుసా|in (tamil|telugu|hindi|english)|la pesu|lo matladu|me bolo|mein bolo|में बोलो|లో మాట్లాడు|ல பேசு|switch|change)/i;
+ // Also bare requests like "Tamil", "Telugu please", "Hindi"
+ const bare=/^(tamil|tamizh|telugu|hindi|english|தமிழ்|తెలుగు|हिन्दी|हिंदी)(\s+please)?[.!?]*$/i.test(s);
+ if(ask.test(s)||bare) return target;
+ return null;
+}
+const LANG_CONFIRM={
+ en:()=>`Yes, ${names()}! Daddy knows English. I will speak in English now. Tell me, what happened today?`,
+ te:()=>`అవును ${names()}! నాన్నకు తెలుగు తెలుసు. ఇప్పుడు నేను తెలుగులోనే మాట్లాడతాను. చెప్పండి, ఈ రోజు ఏం జరిగింది?`,
+ ta:()=>`ஆமாம் ${names()}! அப்பாவுக்கு தமிழ் தெரியும். இப்போ நான் தமிழிலேயே பேசுவேன். சொல்லுங்க, இன்னைக்கு என்ன நடந்துச்சு?`,
+ hi:()=>`हाँ ${names()}! पापा को हिन्दी आती है। अब मैं हिन्दी में ही बात करूँगा। बताओ, आज क्या हुआ?`
+};
+// LANG_REQUEST_END
 function detectMode(t){for(const[m,re]of INTENTS)if(re.test(t))return m;return 'talk'}
 const R={
 en:{greet:()=>`Ayyo, ${names()}! Daddy is here, kanna. Come close… shall we talk, play and learn together?`,
@@ -223,9 +260,14 @@ function respond(mode,text){
  say((R[lang][mode]||R[lang].talk)(),mode);
 }
 function handle(text){if(!text.trim())return;$('heard').textContent='You said: '+text;
+ const req=detectLangRequest(text);
+ if(req){lang=req;langMode=req;try{localStorage.setItem('daddyLangMode',langMode);localStorage.setItem('daddyLang',lang)}catch(e){}
+  if(typeof paintLangButtons==='function')paintLangButtons();stopListeningSafe();
+  $('modeChip').textContent='Talk';setScene('home');say(LANG_CONFIRM[lang](),'talk');return;}
  if(langMode!=='auto')lang=langMode;
  else{const d=detectLang(text);if(d){lang=d;try{localStorage.setItem('daddyLang',lang)}catch(e){}}}
  respond(detectMode(text),text)}
+function stopListeningSafe(){try{if(recog)recog.abort()}catch(e){}listening=false}
 // ---- voice out / in : warm father feeling, not flat robot ----
 // voice-feeling-v2
 const VOICELANG={en:'en-IN',te:'te-IN',ta:'ta-IN',hi:'hi-IN'};
@@ -322,18 +364,7 @@ paintLangButtons();
 document.querySelectorAll('[data-vs]').forEach(b=>{
  b.classList.toggle('on',b.dataset.vs===voiceStyle);
  b.onclick=()=>{voiceStyle=b.dataset.vs;try{localStorage.setItem('daddyVoiceStyle',voiceStyle)}catch(e){}
-  function paintLangButtons(){document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===langMode))}
-function stopListening(){try{if(recog)recog.abort()}catch(e){}listening=false}
-document.querySelectorAll('[data-lang]').forEach(b=>{b.onclick=()=>{
- langMode=b.dataset.lang;
- if(langMode!=='auto')lang=langMode;
- try{localStorage.setItem('daddyLangMode',langMode);localStorage.setItem('daddyLang',lang)}catch(e){}
- paintLangButtons();stopListening();
- $('tap').style.display='none';talking=true;
- say(greet(),'greet'); // say() restarts listening with VOICELANG[lang] when talking
-};});
-paintLangButtons();
-document.querySelectorAll('[data-vs]').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('[data-vs]').forEach(x=>x.classList.toggle('on',x===b));
   say(lang==='en'?'Ayyo, kanna. Daddy is here. I love you.':greet(),'greet')};
 });
 function listen(){setDaddyMotion('listening');const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
