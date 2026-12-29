@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Daddy AI">
+<meta name="theme-color" content="#3b2412">
+<title>Vikram Daddy AI</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:-apple-system,system-ui,'Segoe UI',sans-serif;background:#241408;color:#fff}
+#app{position:relative;height:100dvh;overflow:hidden}
+#scene{position:absolute;inset:0;background-size:cover;background-position:center 25%;transition:opacity .6s;animation:breathe 7s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(1.02)}50%{transform:scale(1.06) translateY(-6px)}}
+#shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45),transparent 30%,transparent 55%,rgba(0,0,0,.78))}
+.top{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;z-index:3}
+.pill{display:flex;background:rgba(0,0,0,.55);border-radius:999px;padding:4px;backdrop-filter:blur(6px)}
+.pill button{border:0;background:transparent;color:#fff;padding:8px 14px;border-radius:999px;font-weight:700;font-size:15px}
+.pill button.on{background:#e8960c;color:#241408}
+#status{background:rgba(0,0,0,.55);border-radius:999px;padding:9px 14px;font-size:13px;font-weight:600}
+.bottom{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:3}
+#chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chip{background:#e8960c;color:#241408;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:800}
+.chip.alt{background:rgba(0,0,0,.6);color:#fff}
+#bubble{background:rgba(255,250,240,.96);color:#33200d;border-radius:20px;padding:14px 16px;font-size:19px;line-height:1.45;max-height:32dvh;overflow:auto}
+#heard{font-size:13px;opacity:.9;margin:8px 2px;min-height:16px}
+.row{display:flex;gap:8px}
+#txt{flex:1;border:0;border-radius:999px;padding:13px 16px;font-size:16px}
+.btn{border:0;border-radius:999px;padding:13px 18px;font-weight:800;font-size:15px;background:#e8960c;color:#241408}
+.btn.ghost{background:rgba(0,0,0,.6);color:#fff}
+.modes{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+.modes button{flex:0 0 auto;border:0;border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.18);color:#fff;font-weight:700}
+#tap{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(20,10,2,.35)}
+#tap button{border:0;border-radius:999px;padding:18px 28px;font-size:20px;font-weight:900;background:#c0392b;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.petals span{position:absolute;top:-20px;width:14px;height:9px;border-radius:50%;background:#f5a623;opacity:.85;animation:fall linear infinite;z-index:2}
+@keyframes fall{to{transform:translateY(110dvh) rotate(340deg)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="scene"></div><div id="shade"></div><div class="petals" id="petals"></div>
+  <div class="top">
+    <div class="pill" id="who">
+      <button data-who="Sasti Kutti">Sasti</button><button data-who="both" class="on">Both</button><button data-who="Sanu Kutti">Sanu</button>
+    </div>
+    <div id="status">Daddy is here</div>
+  </div>
+  <div class="bottom">
+    <div id="chips"><span class="chip" id="sceneChip">Our Pondicherry home</span><span class="chip alt" id="ageChip"></span><span class="chip alt" id="modeChip">Talk</span></div>
+    <div id="bubble">Sasti Kutti, Sanu Kutti, Daddy is here.</div>
+    <div id="heard"></div>
+    <div class="row">
+      <input id="txt" placeholder="Talk to Daddy…" autocomplete="off">
+      <button class="btn" id="send">Send</button>
+      <button class="btn ghost" id="mic">🎙 Talk</button>
+    </div>
+    <div class="modes" id="modes"></div>
+  </div>
+  <div id="tap"><button id="tapBtn">Tap once — Daddy will start talking</button></div>
+</div>
+<script src="scenes.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let who='both', lang='en', talking=false, recog=null, listening=false;
+const BIRTH=new Date(2021,2,15);
+function age(){const n=new Date();let a=n.getFullYear()-2021;if(n<new Date(n.getFullYear(),2,15))a--;return a}
+function names(){return who==='both'?'Sasti Kutti, Sanu Kutti':who}
+const SCENEINFO={home:'Our Pondicherry home',festival:'Festival Daddy · veshti & marigolds',goodnight:'Goodnight story Daddy',study:'Study corner · smart shirt',play:'Courtyard play · casual Daddy'};
+function setScene(s){const img=(s==='study'||s==='play')?'home':s;$('scene').style.backgroundImage=`url(${window.SCENES[img]})`;
+ $('scene').style.filter=s==='study'?'brightness(1.08) saturate(1.1)':s==='play'?'brightness(1.15) saturate(1.25)':'none';
+ $('sceneChip').textContent=SCENEINFO[s]||SCENEINFO.home;}
+// marigold petals
+for(let i=0;i<14;i++){const p=document.createElement('span');p.style.left=Math.random()*100+'%';p.style.animationDuration=(7+Math.random()*8)+'s';p.style.animationDelay=(-Math.random()*10)+'s';p.style.background=i%2?'#f5a623':'#e67e22';$('petals').appendChild(p)}
+$('ageChip').textContent='Age '+age()+' · born 15 March 2021';
+$('who').addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')return;document.querySelectorAll('#who button').forEach(b=>b.classList.remove('on'));e.target.classList.add('on');who=e.target.dataset.who;say(greet())});
+const MODES=[['Talk','talk'],['Story','story'],['Learn','learn'],['Play','play'],['Homework','homework'],['My heart','feelings'],['Festival','festival'],['Goodnight','goodnight'],['Birthday','birthday']];
+MODES.forEach(([label,m])=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>respond(m,'');$('modes').appendChild(b)});
+// ---- language + intent detection from her words ----
+function detectLang(t){
+ if(/[\u0B80-\u0BFF]/.test(t))return 'ta';
+ if(/[\u0C00-\u0C7F]/.test(t))return 'te';
+ if(/[\u0900-\u097F]/.test(t))return 'hi';
+ const s=' '+t.toLowerCase()+' ';
+ if(/\b(naaku|naku|katha|cheppu|nidra|vastundi|enti|ela|bagundi|aata|aadukundam|nanna|amma|chaduvu|bhayam|santhosham)\b/.test(s))return 'te';
+ if(/\b(enakku|kathai|sollu|thookam|varudhu|enna|eppadi|nalla|vilayattu|appa|padippu|bayam|sandhosham)\b/.test(s))return 'ta';
+ if(/\b(mujhe|kahani|sunao|neend|kya|kaise|accha|khel|papa|padhai|darr|khushi)\b/.test(s))return 'hi';
+ return 'en';
+}
+const INTENTS=[
+ ['goodnight',/sleep|sleepy|good ?night|nidra|thookam|neend|katha cheppu|story.*sleep|bed/i],
+ ['story',/story|katha|kathai|kahani|cheppu|sollu|sunao/i],
+ ['homework',/homework|school|maths|math|sum|chaduvu|padippu|padhai|teacher|exam/i],
+ ['festival',/festival|pongal|deepavali|diwali|navaratri|vinayagar|ganesh|ugadi|puthandu|karthigai|janmashtami|shivaratri/i],
+ ['birthday',/birthday|janmadinam|pirandha|janamdin|born/i],
+ ['feelings',/sad|scared|afraid|angry|cry|hurt|miss|bhayam|bayam|darr|azhu|edupu|rona/i],
+ ['play',/play|game|aata|aadukundam|vilayattu|khel|fun|dance|sing/i],
+ ['learn',/why|what is|how|enti|enna|kya|learn|teach|animal|planet|space/i],
+];
+function detectMode(t){for(const[m,re]of INTENTS)if(re.test(t))return m;return 'talk'}
+const R={
+en:{greet:()=>`${names()}, Daddy is here. Come, shall we talk, play and learn together?`,
+ talk:()=>`Tell Daddy everything, ${names()}. I am listening. What happened today, hmm?`,
+ story:()=>`Come close, ${names()}. One small story. In Pondicherry, near the sea, a little lamp wanted to shine for everyone. Every evening it said, “I am small, but my light is full of love.” And you know what? That is exactly like you two.`,
+ learn:()=>`Good question, ${names()}! Let us think slowly, step by step. Ask me one thing and Daddy will explain it simply, like a story.`,
+ play:()=>`Ready, ${names()}? Daddy game! I spy something yellow like a marigold. Can you find it? One, two, three… go!`,
+ homework:()=>`Come, ${names()}, homework is easy with Daddy. Read the first question slowly. We will do one small step at a time, no hurry.`,
+ feelings:()=>`Come here, ${names()}. Daddy is holding your hand. It is okay to feel like this. Breathe with me… in… out. Tell Daddy what is in your heart.`,
+ festival:()=>`Happy festival, my darlings! ${names()}, come, let us light the brass lamp, put kolam, and thank God together. Daddy is so proud of you.`,
+ goodnight:()=>`Come close, ${names()}. Daddy will tell you a story, then we will sleep. Close your eyes, my darlings. God bless you.`,
+ birthday:()=>`Your birthday is 15 March, ${names()}. You were born on 15 March 2021, and that is Daddy's happiest day. You are turning ${age()+ (new Date()<new Date(new Date().getFullYear(),2,15)?1:0)}!`},
+te:{greet:()=>`${names()}, Nanna vachhesadu. Randi, manam matladukundam, aadukundam, nerchukundam.`,
+ talk:()=>`Cheppandi ${names()}, Nanna vintunnadu. Ee roju em jarigindi?`,
+ story:()=>`Daggariki randi ${names()}. Oka chinna katha. Pondicherry samudram daggara oka chinna deepam undedi. Adi annadi, “Nenu chinna daanini, kaani naa velugu prema tho nindindi.” Meeru kuda ante.`,
+ learn:()=>`Manche prashna ${names()}! Melliga, step by step alochiddam. Oka prashna adagandi, Nanna katha la cheptadu.`,
+ play:()=>`Ready na ${names()}? Nanna aata! Banthi puvvu la pasupu rangu unna vastu ekkada? Vethakandi, one two three!`,
+ homework:()=>`Randi ${names()}, Nanna tho homework easy. Modati prashna melliga chadavandi. Chinna chinna steps lo cheddam.`,
+ feelings:()=>`Ikkadiki randi ${names()}. Nanna mee cheyyi pattukunnadu. Bhayam veyyadam normal ye. Naa tho oopiri teesukondi… lopala… bayataki.`,
+ festival:()=>`Pandaga subhakankshalu naa bangaralu! ${names()}, randi deepam veliginchi, muggu vesi, Devudiki kruthagnathalu cheddam.`,
+ goodnight:()=>`Daggariki randi ${names()}. Nanna katha cheptadu, taruvata nidra podam. Kallu moosukondi bangaralu.`,
+ birthday:()=>`Mee puttina roju March 15, ${names()}. Meeru 15 March 2021 na puttaru. Adi Nanna jeevitham lo happiest roju!`},
+ta:{greet:()=>`${names()}, Appa vandhutten. Vaanga, naam pesalam, vilayadalam, kathukalam.`,
+ talk:()=>`Sollunga ${names()}, Appa kekuren. Indhaikku enna nadandhuchu?`,
+ story:()=>`Kitta vaanga ${names()}. Oru chinna kathai. Pondicherry kadal pakkathula oru chinna vilakku irundhuchu. Adhu sonnuchu, “Naan chinna vilakku, aana en oli anbu niraindhadhu.” Neengalum appadi dhaan.`,
+ learn:()=>`Nalla kelvi ${names()}! Medhuva, step by step yosikalam. Oru kelvi kelunga, Appa kathai pola solluven.`,
+ play:()=>`Ready ya ${names()}? Appa vilayattu! Samanthi poo pola manjal niram edhu? Kandupidikkalam, one two three!`,
+ homework:()=>`Vaanga ${names()}, Appa kooda homework easy. Mudhal kelviya medhuva padinga. Chinna chinna step la seivom.`,
+ feelings:()=>`Inga vaanga ${names()}. Appa unga kaiya pidichirukken. Bayam varadhu normal dhaan. En kooda moochu vidunga… ulla… veliya.`,
+ festival:()=>`Thiruvizha vaazhthukkal en chellangale! ${names()}, vaanga kuthu vilakku etri, kolam pottu, Kadavulukku nandri sollalam.`,
+ goodnight:()=>`Kitta vaanga ${names()}. Appa kathai solluven, apram thoongalam. Kannai moodunga chellangale.`,
+ birthday:()=>`Unga pirandha naal March 15, ${names()}. Neenga 15 March 2021 la pirandhinga. Adhu Appa vazhkaiyila happiest naal!`},
+hi:{greet:()=>`${names()}, Papa aa gaya. Aao, hum baat karte hain, khelte hain aur seekhte hain.`,
+ talk:()=>`Batao ${names()}, Papa sun raha hai. Aaj kya hua?`,
+ story:()=>`Paas aao ${names()}. Ek chhoti kahani. Pondicherry ke samundar ke paas ek chhota diya tha. Usne kaha, “Main chhota hoon, par meri roshni pyaar se bhari hai.” Tum dono bhi waise hi ho.`,
+ learn:()=>`Accha sawaal ${names()}! Dheere dheere, step by step sochte hain. Ek sawaal poochho, Papa kahani jaise samjhayega.`,
+ play:()=>`Ready ${names()}? Papa ka khel! Gende ke phool jaisa peela kya hai? Dhoondho, one two three!`,
+ homework:()=>`Aao ${names()}, Papa ke saath homework easy hai. Pehla sawaal dheere se padho. Chhote chhote step mein karenge.`,
+ feelings:()=>`Idhar aao ${names()}. Papa tumhara haath pakda hai. Darr lagna normal hai. Mere saath saans lo… andar… bahar.`,
+ festival:()=>`Tyohar mubarak mere pyaaro! ${names()}, aao diya jalate hain, kolam banate hain, Bhagwan ko dhanyavaad kehte hain.`,
+ goodnight:()=>`Paas aao ${names()}. Papa kahani sunayega, phir hum soyenge. Aankhein band karo pyaaro.`,
+ birthday:()=>`Tumhara janamdin 15 March hai, ${names()}. Tum 15 March 2021 ko paida hui. Woh Papa ka sabse khushi wala din hai!`}
+};
+function greet(){const n=new Date();
+ if(n.getMonth()===2&&n.getDate()===15)return R[lang].birthday()+' Happy birthday, my darlings!';
+ return R[lang].greet();}
+const SCENEFOR={talk:'home',story:'goodnight',learn:'study',play:'play',homework:'study',feelings:'home',festival:'festival',goodnight:'goodnight',birthday:'festival'};
+function respond(mode,text){
+ $('modeChip').textContent=mode[0].toUpperCase()+mode.slice(1);
+ setScene(SCENEFOR[mode]||'home');
+ say((R[lang][mode]||R[lang].talk)());
+}
+function handle(text){if(!text.trim())return;$('heard').textContent='You said: '+text;lang=detectLang(text);respond(detectMode(text),text)}
+// ---- voice out / in ----
+const VOICELANG={en:'en-IN',te:'te-IN',ta:'ta-IN',hi:'hi-IN'};
+function say(text){$('bubble').textContent=text;$('status').textContent='Daddy is speaking';
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=VOICELANG[lang];u.rate=.92;u.pitch=.9;
+  const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith(VOICELANG[lang].slice(0,2))&&/india|in\b/i.test(v.lang+v.name))||speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith(VOICELANG[lang].slice(0,2)));
+  if(v)u.voice=v;u.onend=()=>{if(talking)listen()};speechSynthesis.speak(u);}catch(e){if(talking)listen()}}
+function listen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){$('status').textContent='Type to Daddy';return}
+ if(listening)return;
+ try{recog=new SR();recog.lang=VOICELANG[lang];recog.interimResults=true;recog.continuous=false;
+  recog.onstart=()=>{listening=true;$('status').textContent='Daddy is listening…'};
+  recog.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;$('heard').textContent=t;
+   if(e.results[e.results.length-1].isFinal){listening=false;handle(t)}};
+  recog.onerror=()=>{listening=false;$('status').textContent='Tap 🎙 Talk to speak'};
+  recog.onend=()=>{listening=false};
+  recog.start();}catch(e){$('status').textContent='Tap 🎙 Talk to speak'}}
+function startTalking(){$('tap').style.display='none';talking=true;setScene(new Date().getHours()>=20||new Date().getHours()<5?'goodnight':'home');say(greet())}
+$('tapBtn').onclick=startTalking;
+$('mic').onclick=()=>{talking=true;$('tap').style.display='none';listen()};
+$('send').onclick=()=>{handle($('txt').value);$('txt').value=''};
+$('txt').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click()});
+// auto talking mode on open (browsers may require the one tap above)
+setScene(new Date().getHours()>=20||new Date().getHours()<5?'goodnight':'home');
+$('bubble').textContent=greet();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
