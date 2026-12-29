@@ -12,6 +12,7 @@
 <!-- language-fix-v3: explicit language buttons, native-script replies, recognition follows chosen language -->
 <!-- moving-daddy-v4: looping photoreal talking Daddy video, idle motion while listening, animated poster fallback -->
 <!-- ui-language-v5: compact always-visible language row, language-request intent -->
+<!-- long-conversation-v6: per-daughter memory, follow-ups, multi-part story, varied replies, listening loop restart -->
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;font-family:-apple-system,system-ui,'Segoe UI',sans-serif;background:#241408;color:#fff}
@@ -94,7 +95,7 @@
 <script src="videos.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let who='both', talking=false, recog=null, listening=false;
+let who='both', talking=false, recog=null, listening=false, speaking=false, listenTimer=null;
 let langMode='auto', lang='en';
 try{langMode=localStorage.getItem('daddyLangMode')||'auto';lang=localStorage.getItem('daddyLang')||'en'}catch(e){}
 if(!['auto','en','te','ta','hi'].includes(langMode))langMode='auto';
@@ -144,6 +145,8 @@ function detectLang(t){
   ta:'enakku enaku naan neenga neengal kathai sollu sollunga thookam varudhu varuthu enna eppadi nalla vilayattu vilayadalam appa amma padippu bayam sandhosham santhosham vaanga vandhutten vandhuten pesalam kathukalam kitta chellam chellangale pirandha naal thiruvizha vaazhthukkal vilakku kolam venum vendaam aamaam illai enga eppo yen yaaru innoru marupadiyum konjam romba nalla anbu pidikkum kovam azhugai sirippu paattu paadunga saaptiya saptiya saapadu thanni veedu veetukku palli sellanum varuvaaya kaiya pidichirukken moochu kannai moodunga thoongalam nadandhuchu kekuren',
   hi:'mujhe mera meri main tum aap kahani sunao sunao neend kya kaise accha achha khel khelenge papa mummy padhai darr khushi aao gaya gayi baat karte seekhte paas pyaaro janamdin tyohar mubarak diya jalate chahiye nahi haan kahan kab kyun kaun ek aur phir thoda bahut pyaar pasand gussa rona hasi gaana gao khaya khana paani ghar school jana aaoge haath pakda saans aankhein band soyenge hua batao sun raha samjhayega dhoondho'
  };
+ const enHits=(s.match(/\b(the|is|are|was|we|i|you|my|me|today|school|played|friend|love|what|why|how|tell|about|colour|color|count|numbers|homework|maths|hard|sad|feel)\b/g)||[]).length;
+ if(enHits>=2)return 'en';
  let best=null,bestScore=0;
  for(const code of ['te','ta','hi']){
   const set=new Set(WORDS[code].split(' '));let score=0;
@@ -253,11 +256,227 @@ function greet(){const n=new Date();
    hi:` ${days} दिन में पोंगल आ रहा है प्यारो — 15 जनवरी को थाई पोंगल। हम वेष्टि पहनकर, कोलम बनाकर, साथ में पोंगलो पोंगल कहेंगे!`};
   return R[lang].greet()+P[lang];}
  return R[lang].greet();}
+// ---- long-conversation-v6: memory, follow-ups, story parts, varied replies ----
+// Conversation memory is per daughter (Sasti / Sanu / Both), kept on this device only.
+const convCache={};
+function convKey(){return 'daddyConv_'+who.replace(/\s+/g,'_')}
+function conv(){const k=convKey();
+ if(convCache[k])return convCache[k];
+ let c={turns:0,lastTopic:'',lastMode:'talk',mood:'',friend:'',food:'',animal:'',color:'',school:'',storyPart:-1,storyActive:false,lastReply:'',lastQuestion:'',variant:0,facts:[]};
+ try{const raw=localStorage.getItem(k);if(raw)c=Object.assign(c,JSON.parse(raw))}catch(e){}
+ convCache[k]=c;return c}
+function saveConv(){try{localStorage.setItem(convKey(),JSON.stringify(conv()))}catch(e){}}
+function pick(arr){const c=conv();let i=(c.variant++)%arr.length;let v=typeof arr[i]==='function'?arr[i]():arr[i];
+ if(v===c.lastReply&&arr.length>1){i=(i+1)%arr.length;v=typeof arr[i]==='function'?arr[i]():arr[i]}return v}
+const FOLLOW={
+ why:/^(why|enduku|yen|kyun|ఎందుకు|ஏன்|क्यों)\b/i,
+ then:/^(then|and then|after that|next|tarvata|taruvata|appuram|apram|phir|uske baad|then what|what happened|తర్వాత|ఆ తర్వాత|அப்புறம்|அதுக்கப்புறம்|फिर|उसके बाद)/i,
+ yes:/^(yes|yeah|yep|avunu|aamaam|aama|haan|ha|అవును|ஆமாம்|ஆமா|हाँ|हां)[.! ]*$/i,
+ no:/^(no|nope|kadhu|kadu|illai|illa|nahi|nahin|కాదు|వద్దు|இல்லை|வேண்டாம்|नहीं)[.! ]*$/i,
+ more:/\b(more|again|once more|inkoka|malli|innoru|marupadiyum|ek aur|phir se|మళ్లీ|ఇంకొక|மறுபடியும்|இன்னொரு|फिर से|एक और)\b/i,
+ dontknow:/\b(i don'?t know|dont know|not sure|teliyadu|theriyadhu|theriyaadhu|pata nahi|mujhe nahi pata|తెలియదు|தெரியாது|पता नहीं)\b/i
+};
+const STORY={
+en:[()=>`Come close, ${names()}. Part one. In Pondicherry, near the sea, a little brass lamp called Deepa wanted to shine for everyone. One windy evening, Deepa whispered, “I am small, but my light is full of love.” Shall Daddy tell what happened next?`,
+ ()=>`Part two. A tiny boat was lost in the dark waves. Deepa shone brighter and brighter, and the boat followed her light safely to the shore. The fisherman smiled and said, “Thank you, little lamp.” Do you want part three?`,
+ ()=>`Part three. Next morning, children put marigold flowers around Deepa. Deepa glowed happily, because helping others made her light feel warm inside. But that evening, dark clouds came again. Shall I continue?`,
+ ()=>`Part four. Sasti Kutti and Sanu Kutti held hands and stood near Deepa, so the wind could not blow her out. Together, their love kept the light shining all night. Almost the end — ready?`,
+ ()=>`The end. Deepa learned that even a small light can guide everyone home when it shines with love — just like you two guide Daddy's heart. Which part did you like best, kanna?`],
+te:[()=>`దగ్గరికి రండి ${names()}. మొదటి భాగం. పాండిచ్చేరి సముద్రం దగ్గర దీపా అనే చిన్న దీపం అందరికీ వెలుగు ఇవ్వాలనుకుంది. ఒక గాలి సాయంత్రం అది అన్నది, “నేను చిన్నదాన్ని, కానీ నా వెలుగు ప్రేమతో నిండింది.” తర్వాత ఏమైందో నాన్న చెప్పనా?`,
+ ()=>`రెండో భాగం. ఒక చిన్న పడవ చీకటి అలల్లో దారి తప్పింది. దీపా మరింత ప్రకాశించింది, పడవ ఆ వెలుగును చూసి ఒడ్డుకు చేరుకుంది. మత్స్యకారుడు నవ్వి, “ధన్యవాదాలు చిన్న దీపం” అన్నాడు. మూడో భాగం కావాలా?`,
+ ()=>`మూడో భాగం. మరుసటి ఉదయం పిల్లలు దీపా చుట్టూ బంతి పువ్వులు పెట్టారు. దీపా సంతోషంగా వెలిగింది. కానీ ఆ సాయంత్రం మళ్లీ నల్ల మేఘాలు వచ్చాయి. నాన్న కొనసాగించనా?`,
+ ()=>`నాలుగో భాగం. సస్తి కుట్టి, సాను కుట్టి చేతులు పట్టుకుని దీపా దగ్గర నిలబడ్డారు, గాలి దీపాన్ని ఆర్పలేకపోయింది. వారి ప్రేమ రాత్రంతా వెలుగును కాపాడింది. చివరి భాగానికి సిద్ధమా?`,
+ ()=>`ముగింపు. చిన్న వెలుగు కూడా ప్రేమతో వెలిగితే అందరినీ ఇంటికి చేరుస్తుందని దీపా నేర్చుకుంది — మీరు నాన్న మనసును నడిపించినట్టే. మీకు ఏ భాగం బాగా నచ్చింది బంగారాలూ?`],
+ta:[()=>`கிட்ட வாங்க ${names()}. முதல் பகுதி. பாண்டிச்சேரி கடல் பக்கத்துல தீபா என்ற சின்ன விளக்கு எல்லோருக்கும் ஒளி தரணும்னு நினைச்சுச்சு. ஒரு காத்து மாலையில் அது சொன்னுச்சு, “நான் சின்ன விளக்கு, ஆனா என் ஒளி அன்பு நிறைந்தது.” அப்புறம் என்ன ஆச்சுன்னு அப்பா சொல்லட்டுமா?`,
+ ()=>`இரண்டாவது பகுதி. ஒரு சின்ன படகு இருட்டு அலையில வழி தவறிடுச்சு. தீபா இன்னும் பிரகாசமா எரிஞ்சுச்சு, படகு அந்த ஒளியைப் பார்த்து கரைக்கு வந்துச்சு. மீனவர் சிரிச்சு, “நன்றி சின்ன விளக்கு” என்றார். மூன்றாவது பகுதி வேணுமா?`,
+ ()=>`மூன்றாவது பகுதி. அடுத்த காலையில் குழந்தைகள் தீபா சுற்றி சாமந்திப் பூ வச்சாங்க. தீபா சந்தோஷமா எரிஞ்சுச்சு. ஆனா அந்த மாலை மறுபடியும் கருப்பு மேகம் வந்துச்சு. அப்பா தொடரட்டுமா?`,
+ ()=>`நான்காவது பகுதி. சஸ்தி குட்டி, சானு குட்டி கை பிடிச்சு தீபா பக்கத்துல நின்னாங்க, காத்து விளக்கை அணைக்க முடியல. அவங்க அன்பு ராத்திரி முழுக்க ஒளியைக் காப்பாத்துச்சு. கடைசி பகுதிக்கு தயாரா?`,
+ ()=>`முடிவு. சின்ன ஒளியும் அன்போட எரிஞ்சா எல்லோரையும் வீட்டுக்கு கூட்டிட்டு வரும்னு தீபா கத்துக்கிச்சு — நீங்க அப்பா மனசை வழிநடத்துற மாதிரியே. உங்களுக்கு எந்த பகுதி ரொம்ப பிடிச்சுச்சு செல்லங்களே?`],
+hi:[()=>`पास आओ ${names()}। पहला भाग। पांडिचेरी के समुद्र के पास दीपा नाम का एक छोटा दीया सबके लिए चमकना चाहता था। एक हवा वाली शाम उसने कहा, “मैं छोटा हूँ, पर मेरी रोशनी प्यार से भरी है।” फिर क्या हुआ, पापा बताऊँ?`,
+ ()=>`दूसरा भाग। एक छोटी नाव अंधेरी लहरों में रास्ता भूल गई। दीपा और तेज़ चमका, नाव उसकी रोशनी देखकर किनारे आ गई। मछुआरा मुस्कुराया, “धन्यवाद छोटे दीये।” तीसरा भाग चाहिए?`,
+ ()=>`तीसरा भाग। अगली सुबह बच्चों ने दीपा के आसपास गेंदे के फूल रखे। दीपा खुशी से चमका। पर उस शाम फिर काले बादल आ गए। पापा आगे बताऊँ?`,
+ ()=>`चौथा भाग। सस्ती कुट्टी और सानु कुट्टी हाथ पकड़कर दीपा के पास खड़ी रहीं, हवा दीये को बुझा नहीं पाई। उनके प्यार ने रात भर रोशनी बचाई। आखिरी भाग के लिए तैयार हो?`,
+ ()=>`समाप्त। दीपा ने सीखा कि छोटी रोशनी भी प्यार से चमके तो सबको घर ले आती है — जैसे तुम दोनों पापा के दिल को राह दिखाती हो। तुम्हें कौन-सा भाग सबसे अच्छा लगा प्यारो?`]
+};
+const VARIANTS={
+en:{talk:[()=>`Tell Daddy everything, ${names()}. I am listening. What happened today, hmm?`,
+ ()=>`Ayyo, my darlings are here! ${names()}, what was the best part of your day?`,
+ ()=>`Come, sit near Daddy, ${names()}. Who did you play with today?`],
+ learn:[()=>`Good question, ${names()}! Ask me one thing — animal, colour, number, anything — and Daddy will explain it simply. What shall we learn first?`,
+ ()=>`Smart girls! ${names()}, shall we learn about animals, colours or numbers today?`,
+ ()=>`Daddy loves your questions, ${names()}. Tell me what you are wondering about, kanna?`],
+ play:[()=>`Ready, ${names()}? Daddy game! I spy something yellow like a marigold. Can you find it? One, two, three… go!`,
+ ()=>`Play time, ${names()}! Clap with Daddy — clap, clap, jump! Can you jump like a little frog?`,
+ ()=>`Hide and seek with sounds, ${names()}! Daddy will make an animal sound… meow! Which animal is that?`],
+ homework:[()=>`Come, ${names()}, homework is easy with Daddy. Read the first question slowly. We will do one small step at a time, no hurry. What is the first question?`,
+ ()=>`No fear, ${names()}. Show Daddy the hard part. We will break it into tiny pieces, like eating idli bite by bite. Which sum is troubling you?`,
+ ()=>`Good girl for trying, ${names()}! Let us do just one line together, then clap. Ready to start?`],
+ feelings:[()=>`Come here, kanna. ${names()}, Daddy is holding your hand. Breathe with me… in… out. Tell Daddy what is in your heart?`,
+ ()=>`Ayyo, my darling. ${names()}, it is okay to cry. Daddy is right here, I will not go anywhere. Shall we hug first, or talk first?`,
+ ()=>`Your heart is precious to Daddy, ${names()}. Point to where it feels heavy, and tell me one small thing about it?`],
+ goodnight:[()=>`Come close, chellam. ${names()}… Daddy will tell you a story, then we will sleep. Shall Daddy start the lamp story?`,
+ ()=>`Sleepy time, my darlings. ${names()}, close your eyes and listen to Daddy's voice. Do you want a story or a soft song first?`,
+ ()=>`Goodnight, ${names()}. God bless you. Daddy loves you more than all the stars. Shall we say thank you to God together?`],
+ festival:[()=>`Happy festival, my darlings! ${names()}, come, let us light the brass lamp and put kolam together. What colour kolam shall we draw?`,
+ ()=>`Festival joy, ${names()}! Marigolds, lamp, sweets and Daddy hugs. Which sweet do you want first?`],
+ birthday:[()=>R.en.birthday(),()=>`${names()}, 15 March is your special day! Cake, balloons and Daddy dancing. What cake shall we plan?`],
+ greet:[()=>R.en.greet(),()=>`Ayyo, ${names()}! Daddy missed you. Come here, big hug! What shall we do first — talk, story or play?`]},
+te:{talk:[()=>`చెప్పండి ${names()}, నాన్న వింటున్నాడు. ఈ రోజు ఏం జరిగింది?`,()=>`అయ్యో, నా బంగారాలు వచ్చారు! ${names()}, ఈ రోజు మీకు బాగా నచ్చినది ఏమిటి?`,()=>`రండి, నాన్న దగ్గర కూర్చోండి ${names()}. ఈ రోజు ఎవరితో ఆడుకున్నారు?`],
+ learn:[()=>`మంచి ప్రశ్న ${names()}! జంతువు, రంగు, సంఖ్య — ఏదైనా అడగండి, నాన్న సులభంగా చెబుతాడు. ముందు ఏం నేర్చుకుందాం?`,()=>`తెలివైన అమ్మాయిలు! ${names()}, ఈ రోజు జంతువులు, రంగులు లేదా సంఖ్యలు నేర్చుకుందామా?`],
+ play:[()=>`సిద్ధమా ${names()}? నాన్న ఆట! బంతి పువ్వులా పసుపు రంగు ఉన్నది ఎక్కడ? వెతకండి!`,()=>`ఆట సమయం ${names()}! నాన్నతో చప్పట్లు — చప్పట్లు, చప్పట్లు, దూకండి! చిన్న కప్పలా దూకగలరా?`],
+ homework:[()=>`రండి ${names()}, నాన్నతో హోంవర్క్ సులభం. మొదటి ప్రశ్న మెల్లిగా చదవండి. మొదటి ప్రశ్న ఏమిటి?`,()=>`భయం వద్దు ${names()}. కష్టమైన భాగం నాన్నకు చూపించండి. చిన్న చిన్న ముక్కలుగా చేద్దాం. ఏ లెక్క కష్టంగా ఉంది?`],
+ feelings:[()=>`ఇక్కడికి రండి ${names()}. నాన్న మీ చేయి పట్టుకున్నాడు. నాతో ఊపిరి తీసుకోండి… మీ మనసులో ఏముందో చెప్పండి?`,()=>`అయ్యో బంగారం. ${names()}, ఏడవడం తప్పు కాదు. నాన్న ఇక్కడే ఉన్నాడు. ముందు కౌగిలింత కావాలా, మాట కావాలా?`],
+ goodnight:[()=>`దగ్గరికి రండి ${names()}. నాన్న కథ చెబుతాడు, తరువాత నిద్రపోదాం. దీపం కథ మొదలుపెట్టనా?`,()=>`నిద్ర సమయం బంగారాలూ. ${names()}, కళ్లు మూసుకుని నాన్న గొంతు వినండి. కథ కావాలా, మృదువైన పాట కావాలా?`],
+ festival:[()=>`పండుగ శుభాకాంక్షలు బంగారాలూ! ${names()}, రండి దీపం వెలిగించి ముగ్గు వేద్దాం. ఏ రంగు ముగ్గు వేద్దాం?`,()=>`పండుగ సంతోషం ${names()}! బంతి పువ్వులు, దీపం, స్వీట్లు, నాన్న కౌగిలింతలు. ముందు ఏ స్వీట్ కావాలి?`],
+ birthday:[()=>R.te.birthday()],greet:[()=>R.te.greet(),()=>`అయ్యో ${names()}! నాన్న మిమ్మల్ని మిస్ అయ్యాడు. రండి, పెద్ద కౌగిలింత! ముందు ఏం చేద్దాం — మాట, కథ లేదా ఆట?`]},
+ta:{talk:[()=>`சொல்லுங்க ${names()}, அப்பா கேட்கிறேன். இன்னைக்கு என்ன நடந்துச்சு?`,()=>`அய்யோ, என் செல்லங்கள் வந்துட்டாங்க! ${names()}, இன்னைக்கு உங்களுக்கு ரொம்ப பிடிச்சது என்ன?`,()=>`வாங்க, அப்பா பக்கத்துல உட்காருங்க ${names()}. இன்னைக்கு யார்கூட விளையாடினீங்க?`],
+ learn:[()=>`நல்ல கேள்வி ${names()}! மிருகம், நிறம், எண் — எதுவானாலும் கேளுங்க, அப்பா ஈசியா சொல்லுவேன். முதலில் என்ன கத்துக்கலாம்?`,()=>`புத்திசாலி பொண்ணுங்க! ${names()}, இன்னைக்கு மிருகம், நிறம் இல்ல எண் கத்துக்கலாமா?`],
+ play:[()=>`தயாரா ${names()}? அப்பா விளையாட்டு! சாமந்திப் பூ போல மஞ்சள் நிறம் எது? கண்டுபிடிங்க!`,()=>`விளையாட்டு நேரம் ${names()}! அப்பாகூட கை தட்டுங்க — தட்டு, தட்டு, குதிங்க! சின்ன தவளை போல குதிக்க முடியுமா?`],
+ homework:[()=>`வாங்க ${names()}, அப்பா கூட ஹோம்வொர்க் ஈசி. முதல் கேள்வியை மெதுவா படிங்க. முதல் கேள்வி என்ன?`,()=>`பயம் வேண்டாம் ${names()}. கஷ்டமான பகுதியை அப்பாகிட்ட காட்டுங்க. சின்ன சின்ன துண்டா செய்வோம். எந்த கணக்கு கஷ்டமா இருக்கு?`],
+ feelings:[()=>`இங்க வாங்க ${names()}. அப்பா உங்க கையைப் பிடிச்சிருக்கேன். என்கூட மூச்சு விடுங்க… உங்க மனசுல என்ன இருக்குன்னு சொல்லுங்க?`,()=>`அய்யோ செல்லம். ${names()}, அழுவது தப்பு இல்ல. அப்பா இங்கேயே இருக்கேன். முதலில் கட்டிப்பிடிக்கலாமா, பேசலாமா?`],
+ goodnight:[()=>`கிட்ட வாங்க ${names()}. அப்பா கதை சொல்லுவேன், அப்புறம் தூங்கலாம். விளக்கு கதை ஆரம்பிக்கட்டுமா?`,()=>`தூங்கும் நேரம் செல்லங்களே. ${names()}, கண்ணை மூடி அப்பா குரலைக் கேளுங்க. கதை வேணுமா, மெதுவான பாட்டு வேணுமா?`],
+ festival:[()=>`திருவிழா வாழ்த்துக்கள் செல்லங்களே! ${names()}, வாங்க விளக்கு ஏத்தி கோலம் போடலாம். என்ன நிற கோலம் போடலாம்?`,()=>`திருவிழா சந்தோஷம் ${names()}! சாமந்திப் பூ, விளக்கு, இனிப்பு, அப்பா கட்டிப்பிடிப்பு. முதலில் என்ன இனிப்பு வேணும்?`],
+ birthday:[()=>R.ta.birthday()],greet:[()=>R.ta.greet(),()=>`அய்யோ ${names()}! அப்பா உங்களை மிஸ் பண்ணேன். வாங்க, பெரிய கட்டிப்பிடிப்பு! முதலில் என்ன செய்யலாம் — பேசலாமா, கதையா, விளையாட்டா?`]},
+hi:{talk:[()=>`बताओ ${names()}, पापा सुन रहा है। आज क्या हुआ?`,()=>`अरे, मेरे प्यारे आ गए! ${names()}, आज तुम्हें सबसे अच्छा क्या लगा?`,()=>`आओ, पापा के पास बैठो ${names()}। आज किसके साथ खेलीं?`],
+ learn:[()=>`अच्छा सवाल ${names()}! जानवर, रंग, संख्या — कुछ भी पूछो, पापा आसानी से समझाएगा। पहले क्या सीखें?`,()=>`समझदार बेटियाँ! ${names()}, आज जानवर, रंग या संख्या सीखें?`],
+ play:[()=>`तैयार हो ${names()}? पापा का खेल! गेंदे के फूल जैसा पीला क्या है? ढूँढो!`,()=>`खेल का समय ${names()}! पापा के साथ ताली — ताली, ताली, कूदो! छोटे मेंढक जैसे कूद सकती हो?`],
+ homework:[()=>`आओ ${names()}, पापा के साथ होमवर्क आसान है। पहला सवाल धीरे से पढ़ो। पहला सवाल क्या है?`,()=>`डर मत ${names()}। कठिन हिस्सा पापा को दिखाओ। छोटे-छोटे टुकड़ों में करेंगे। कौन-सा सवाल कठिन है?`],
+ feelings:[()=>`इधर आओ ${names()}। पापा तुम्हारा हाथ पकड़ा है। मेरे साथ साँस लो… तुम्हारे मन में क्या है, बताओ?`,()=>`अरे प्यारे। ${names()}, रोना गलत नहीं है। पापा यहीं है। पहले गले लगें या बात करें?`],
+ goodnight:[()=>`पास आओ ${names()}। पापा कहानी सुनाएगा, फिर हम सोएँगे। दीये की कहानी शुरू करूँ?`,()=>`सोने का समय प्यारो। ${names()}, आँखें बंद करके पापा की आवाज़ सुनो। कहानी चाहिए या धीमा गाना?`],
+ festival:[()=>`त्योहार मुबारक प्यारो! ${names()}, आओ दीया जलाकर कोलम बनाते हैं। किस रंग का कोलम बनाएँ?`,()=>`त्योहार की खुशी ${names()}! गेंदे के फूल, दीया, मिठाई और पापा की झप्पी। पहले कौन-सी मिठाई चाहिए?`],
+ birthday:[()=>R.hi.birthday()],greet:[()=>R.hi.greet(),()=>`अरे ${names()}! पापा ने तुम्हें बहुत याद किया। आओ, बड़ी झप्पी! पहले क्या करें — बात, कहानी या खेल?`]}
+};
+const MEMREF={
+en:c=>c.friend?`You told Daddy about your friend ${c.friend}. `:c.food?`You told Daddy you love ${c.food}. `:c.animal?`You were asking Daddy about the ${c.animal}. `:'',
+te:c=>c.friend?`మీ స్నేహితురాలు ${c.friend} గురించి నాన్నకు చెప్పారు కదా. `:c.food?`${c.food} అంటే మీకు ఇష్టమని నాన్నకు చెప్పారు కదా. `:'',
+ta:c=>c.friend?`உங்க தோழி ${c.friend} பத்தி அப்பாகிட்ட சொன்னீங்க இல்லையா. `:c.food?`${c.food} உங்களுக்கு பிடிக்கும்னு அப்பாகிட்ட சொன்னீங்க இல்லையா. `:'',
+hi:c=>c.friend?`तुमने पापा को अपनी दोस्त ${c.friend} के बारे में बताया था ना। `:c.food?`तुमने पापा को बताया था कि तुम्हें ${c.food} पसंद है। `:''
+};
+function extractFacts(t){const c=conv();const s=t.trim();const before={friend:c.friend,food:c.food};
+ let m=s.match(/friend(?:'s name)? is ([A-Za-z\u0B80-\u0BFF\u0C00-\u0C7F\u0900-\u097F]+)/i)||s.match(/my friend ([A-Z][a-z]+)/);
+ if(m&&!/^(is|was|and|today)$/i.test(m[1]))c.friend=m[1];
+ m=s.match(/\b(?:love|like|favourite|favorite) ([a-z]+)/i);if(m&&/mango|banana|apple|idli|dosa|rice|milk|chocolate|cake|orange|grapes/i.test(m[1]))c.food=m[1].toLowerCase();
+ m=s.match(/\b(elephant|dog|cat|lion|tiger|monkey|rabbit|bird|fish|cow|horse|butterfly)\b/i);if(m)c.animal=m[1].toLowerCase();
+ m=s.match(/\b(red|blue|yellow|green|pink|orange|purple|white|black)\b/i);if(m)c.color=m[1].toLowerCase();
+ if(/school|teacher|class/i.test(s))c.school='school';
+ if(/sad|cry|scared|afraid|angry|hurt/i.test(s))c.mood='sad';
+ else if(/happy|joy|fun|laugh/i.test(s))c.mood='happy';
+ saveConv();return{newFriend:c.friend&&c.friend!==before.friend?c.friend:'',newFood:c.food&&c.food!==before.food?c.food:''}}
+const QA=[
+ [/sky.*blue|blue.*sky/i,{en:()=>`The sky looks blue because sunlight dances in the air, ${names()}, and blue light reaches our eyes most. Like the sea near Pondicherry! What colour is the sky at sunset, kanna?`,
+  te:()=>`సూర్యుని వెలుగు గాలిలో నాట్యం చేస్తుంది ${names()}, నీలం వెలుగు మన కళ్లకు ఎక్కువగా చేరుతుంది, అందుకే ఆకాశం నీలంగా కనిపిస్తుంది. సూర్యాస్తమయంలో ఆకాశం ఏ రంగులో ఉంటుంది?`,
+  ta:()=>`சூரிய ஒளி காற்றில் நடனம் ஆடும் ${names()}, நீல ஒளி நம் கண்ணுக்கு அதிகமா வரும், அதனால்தான் வானம் நீலமா தெரியும். சூரியன் மறையும் போது வானம் என்ன நிறம்?`,
+  hi:()=>`सूरज की रोशनी हवा में नाचती है ${names()}, नीली रोशनी हमारी आँखों तक सबसे ज़्यादा पहुँचती है, इसलिए आसमान नीला दिखता है। सूर्यास्त पर आसमान किस रंग का होता है?`}],
+ [/rain|mazhai|varsham|baarish/i,{en:()=>`Rain comes when clouds get full of tiny water drops and let them fall, ${names()}. Like squeezing a wet sponge! Do you like dancing in the rain or watching from the window?`,
+  te:()=>`మేఘాలు చిన్న నీటి బిందువులతో నిండినప్పుడు వర్షం కురుస్తుంది ${names()}. తడి స్పాంజిని పిండినట్టే! వర్షంలో ఆడటం ఇష్టమా, కిటికీ నుంచి చూడటం ఇష్టమా?`,
+  ta:()=>`மேகம் சின்ன தண்ணீர் துளிகளால் நிறைஞ்சா மழை பெய்யும் ${names()}. ஈரமான ஸ்பாஞ்சை பிழிவது போல! மழையில் விளையாட பிடிக்குமா, ஜன்னலில் இருந்து பார்க்க பிடிக்குமா?`,
+  hi:()=>`जब बादल छोटी पानी की बूंदों से भर जाते हैं तो बारिश होती है ${names()}। गीले स्पंज को निचोड़ने जैसा! तुम्हें बारिश में खेलना पसंद है या खिड़की से देखना?`}],
+ [/elephant|yaanai|enugu|haathi|ఏనుగు|யானை|हाथी/i,{en:()=>`An elephant is big and gentle, ${names()}, with a long trunk to drink water and hug its baby. It never forgets its friends! Can you swing your arm like a trunk?`,
+  te:()=>`ఏనుగు పెద్దది, మృదువైనది ${names()}. దాని తొండంతో నీళ్లు తాగుతుంది, పిల్లను కౌగిలించుకుంటుంది. మీ చేతిని తొండంలా ఊపగలరా?`,
+  ta:()=>`யானை பெரியது, மென்மையானது ${names()}. அதன் தும்பிக்கையால் தண்ணீர் குடிக்கும், குட்டியை கட்டிப்பிடிக்கும். உங்க கையை தும்பிக்கை போல ஆட்ட முடியுமா?`,
+  hi:()=>`हाथी बड़ा और नरम दिल वाला होता है ${names()}। अपनी सूँड़ से पानी पीता है और बच्चे को गले लगाता है। क्या तुम अपना हाथ सूँड़ जैसे हिला सकती हो?`}],
+ [/\b(dog|cat|lion|tiger|monkey|rabbit|bird|fish|cow|horse|butterfly)\b/i,{en:(t)=>{const a=(t.match(/\b(dog|cat|lion|tiger|monkey|rabbit|bird|fish|cow|horse|butterfly)\b/i)||[])[1].toLowerCase();
+   const facts={dog:'a dog wags its tail when happy and loves its family',cat:'a cat purrs when it feels safe and loved',lion:'a lion is brave and its roar can be heard far away',tiger:'a tiger has stripes, and no two tigers have the same stripes',monkey:'a monkey swings with its tail and loves bananas',rabbit:'a rabbit hops and its long ears hear soft sounds',bird:'a bird sings in the morning and flies with light wings',fish:'a fish breathes in water and swims by wiggling',cow:'a cow gives us milk and says moo softly',horse:'a horse runs fast and loves carrots',butterfly:'a butterfly was once a caterpillar, then grew wings'};
+   return `Ayyo, good question ${names()}! ${facts[a][0].toUpperCase()+facts[a].slice(1)}. Which animal shall Daddy tell about next?`},
+  te:()=>`మంచి ప్రశ్న ${names()}! జంతువులు మన స్నేహితులు, ప్రేమగా చూసుకోవాలి. తర్వాత ఏ జంతువు గురించి నాన్న చెప్పాలి?`,
+  ta:()=>`நல்ல கேள்வி ${names()}! மிருகங்கள் நம் நண்பர்கள், அன்போட பார்த்துக்கணும். அடுத்து எந்த மிருகம் பத்தி அப்பா சொல்லணும்?`,
+  hi:()=>`अच्छा सवाल ${names()}! जानवर हमारे दोस्त हैं, उनसे प्यार से पेश आना चाहिए। आगे किस जानवर के बारे में पापा बताए?`}],
+ [/banana.*colou?r|colou?r.*banana/i,{en:()=>`A banana is yellow, ${names()}, like a marigold flower! What other yellow things can you find near you?`,
+  te:()=>`అరటిపండు పసుపు రంగు ${names()}, బంతి పువ్వులా! మీ దగ్గర ఇంకా పసుపు రంగు ఏముంది?`,
+  ta:()=>`வாழைப்பழம் மஞ்சள் நிறம் ${names()}, சாமந்திப் பூ போல! உங்க பக்கத்துல இன்னும் மஞ்சள் நிறம் என்ன இருக்கு?`,
+  hi:()=>`केला पीला होता है ${names()}, गेंदे के फूल जैसा! तुम्हारे पास और क्या पीला है?`}],
+ [/colou?r|rang|niram|रंग|రంగు|நிறம்/i,{en:()=>`Colours are everywhere, ${names()} — red marigold, blue sky, green leaf, yellow banana! Which colour is your favourite today?`,
+  te:()=>`రంగులు అన్నిచోట్లా ఉన్నాయి ${names()} — ఎరుపు పువ్వు, నీలం ఆకాశం, ఆకుపచ్చ ఆకు, పసుపు అరటిపండు! ఈ రోజు మీకు ఇష్టమైన రంగు ఏమిటి?`,
+  ta:()=>`நிறங்கள் எல்லா இடத்திலும் இருக்கு ${names()} — சிவப்பு பூ, நீல வானம், பச்சை இலை, மஞ்சள் வாழைப்பழம்! இன்னைக்கு உங்களுக்கு பிடிச்ச நிறம் என்ன?`,
+  hi:()=>`रंग हर जगह हैं ${names()} — लाल फूल, नीला आसमान, हरी पत्ती, पीला केला! आज तुम्हारा पसंदीदा रंग कौन-सा है?`}],
+ [/count|number|numbers|ennu|ganit/i,{en:()=>`Come, count with Daddy, ${names()}: one, two, three, four, five, six, seven, eight, nine, ten! Clap for every number. Shall we count backwards now, ten to one?`,
+  te:()=>`రండి, నాన్నతో లెక్కపెట్టండి ${names()}: ఒకటి, రెండు, మూడు, నాలుగు, ఐదు, ఆరు, ఏడు, ఎనిమిది, తొమ్మిది, పది! ఇప్పుడు పది నుంచి ఒకటి వరకు వెనుకకు లెక్కపెడదామా?`,
+  ta:()=>`வாங்க, அப்பாகூட எண்ணுங்க ${names()}: ஒன்று, இரண்டு, மூன்று, நான்கு, ஐந்து, ஆறு, ஏழு, எட்டு, ஒன்பது, பத்து! இப்போ பத்தில் இருந்து ஒன்று வரை பின்னாடி எண்ணலாமா?`,
+  hi:()=>`आओ, पापा के साथ गिनो ${names()}: एक, दो, तीन, चार, पाँच, छह, सात, आठ, नौ, दस! अब दस से एक तक उल्टा गिनें?`}],
+ [/school|teacher|class/i,{en:()=>{const c=conv();return `${c.friend?`At school with ${c.friend}, `:''}school is where you learn and make friends, ${names()}. Daddy is proud of you every single day. What did your teacher teach today?`},
+  te:()=>`పాఠశాలలో మీరు నేర్చుకుంటారు, స్నేహితులను చేసుకుంటారు ${names()}. నాన్నకు మీ గురించి ప్రతిరోజూ గర్వం. ఈ రోజు టీచర్ ఏం నేర్పించారు?`,
+  ta:()=>`பள்ளியில் நீங்க கத்துப்பீங்க, தோழிகள் கிடைப்பாங்க ${names()}. அப்பாவுக்கு உங்களைப் பத்தி தினமும் பெருமை. இன்னைக்கு டீச்சர் என்ன சொல்லித் தந்தாங்க?`,
+  hi:()=>`स्कूल में तुम सीखती हो और दोस्त बनाती हो ${names()}। पापा को तुम पर हर दिन गर्व है। आज टीचर ने क्या सिखाया?`}],
+ [/mango|banana|apple|idli|dosa|food|eat|hungry|saapadu|annam|khana/i,{en:()=>{const c=conv();return `Yummy, ${names()}! ${c.food?`Daddy remembers you love ${c.food}. `:''}Good food makes us strong to play and learn. What shall we eat together — idli or dosa?`},
+  te:()=>`రుచిగా ఉంది ${names()}! మంచి ఆహారం మనల్ని బలంగా చేస్తుంది. కలిసి ఏం తిందాం — ఇడ్లీనా, దోసనా?`,
+  ta:()=>`ருசியா இருக்கு ${names()}! நல்ல சாப்பாடு நம்மை பலமா ஆக்கும். சேர்ந்து என்ன சாப்பிடலாம் — இட்லியா, தோசையா?`,
+  hi:()=>`मज़ेदार ${names()}! अच्छा खाना हमें खेलने और सीखने के लिए मज़बूत बनाता है। साथ में क्या खाएँ — इडली या डोसा?`}],
+ [/weather|sunny|hot|cold|wind/i,{en:()=>`Look outside with Daddy, ${names()}. Sun, wind and clouds tell us the weather story. Is it sunny or cloudy near you today?`,
+  te:()=>`నాన్నతో బయట చూడండి ${names()}. సూర్యుడు, గాలి, మేఘాలు వాతావరణ కథ చెబుతాయి. ఈ రోజు మీ దగ్గర ఎండగా ఉందా, మేఘంగా ఉందా?`,
+  ta:()=>`அப்பாகூட வெளியே பாருங்க ${names()}. சூரியன், காத்து, மேகம் வானிலை கதை சொல்லும். இன்னைக்கு உங்க பக்கத்துல வெயிலா, மேகமா?`,
+  hi:()=>`पापा के साथ बाहर देखो ${names()}। सूरज, हवा और बादल मौसम की कहानी बताते हैं। आज तुम्हारे पास धूप है या बादल?`}],
+ [/eyes|ears|nose|hands|body|heart/i,{en:()=>`Your body is a gift, ${names()} — eyes to see, ears to hear Daddy, hands to hug. Can you touch your nose and then clap?`,
+  te:()=>`మీ శరీరం ఒక వరం ${names()} — చూడటానికి కళ్లు, నాన్న గొంతు వినటానికి చెవులు, కౌగిలించుకోవడానికి చేతులు. ముక్కు తాకి చప్పట్లు కొట్టగలరా?`,
+  ta:()=>`உங்க உடம்பு ஒரு பரிசு ${names()} — பார்க்க கண், அப்பா குரல் கேட்க காது, கட்டிப்பிடிக்க கை. மூக்கைத் தொட்டு கை தட்ட முடியுமா?`,
+  hi:()=>`तुम्हारा शरीर एक उपहार है ${names()} — देखने के लिए आँखें, पापा की आवाज़ सुनने के लिए कान, गले लगाने के लिए हाथ। नाक छूकर ताली बजा सकती हो?`}],
+ [/happy|sad|angry|scared|afraid|feel/i,{en:()=>{const c=conv();return c.mood==='sad'?`Daddy heard you, ${names()}. Sad feelings come and go like clouds, and Daddy stays with you through every cloud. Shall we breathe together or hear a story?`:`Feelings are like weather in our heart, ${names()} — happy sunshine, sad rain, angry thunder. All feelings are okay to tell Daddy. How is your heart weather now?`},
+  te:()=>`మనసులో భావాలు వాతావరణంలా ఉంటాయి ${names()} — సంతోషం ఎండ, దుఃఖం వర్షం. అన్ని భావాలు నాన్నకు చెప్పవచ్చు. ఇప్పుడు మీ మనసు వాతావరణం ఎలా ఉంది?`,
+  ta:()=>`மனசுல உணர்வுகள் வானிலை போல ${names()} — சந்தோஷம் வெயில், துக்கம் மழை. எல்லா உணர்வையும் அப்பாகிட்ட சொல்லலாம். இப்போ உங்க மனசு வானிலை எப்படி இருக்கு?`,
+  hi:()=>`मन की भावनाएँ मौसम जैसी होती हैं ${names()} — खुशी धूप, दुख बारिश। हर भावना पापा को बता सकती हो। अभी तुम्हारे मन का मौसम कैसा है?`}]
+];
+const FOLLOW_REPLY={
+en:{why:c=>c.mood==='sad'?`Good why, ${names()}. Sometimes our heart feels sad when we are tired, hurt, or missing someone. Daddy will stay until the cloud passes. Shall we hug and breathe together?`:c.lastTopic?`Good why, ${names()}! Let Daddy explain that slowly, step by step, like a story. Shall I give you an example?`:`Good why, ${names()}! Daddy will explain slowly. Tell me, why about what, kanna?`,
+ yes:c=>c.storyActive?null:`Yes! Good, ${names()}. Daddy is happy you said yes. Shall we continue talking, or shall Daddy tell a story?`,
+ no:()=>`Okay, ${names()}, no is also a good answer. Daddy listens to your no. What would you like instead — play, story, or just sit with Daddy?`,
+ dontknow:()=>`That is perfectly okay, ${names()}. “I don't know” is where learning starts. Daddy will give you a small hint, then we find it together. Ready for the hint?`,
+ more:c=>c.storyActive?null:`Again, with love! ${names()}, Daddy will say it once more, slowly. Listen… and then you tell Daddy what you remember, okay?`},
+te:{why:()=>`మంచి ఎందుకు ప్రశ్న ${names()}! ప్రపంచం మెల్లిగా, కథలా పనిచేస్తుంది. ఉదాహరణతో నాన్న చెప్పనా?`,
+ yes:c=>c.storyActive?null:`అవును! మంచిది ${names()}. మనం మాట్లాడుకుంటూ ఉందామా, నాన్న కథ చెప్పనా?`,
+ no:()=>`సరే ${names()}, కాదు అనడం కూడా మంచి సమాధానమే. నాన్న మీ మాట వింటాడు. బదులుగా ఏం కావాలి — ఆట, కథ, లేదా నాన్న దగ్గర కూర్చోవడం?`,
+ dontknow:()=>`పర్వాలేదు ${names()}. “తెలియదు” అనేది నేర్చుకోవడం మొదలయ్యే చోటు. నాన్న చిన్న సూచన ఇస్తాడు, కలిసి కనుక్కుందాం. సూచనకు సిద్ధమా?`,
+ more:c=>c.storyActive?null:`మళ్లీ, ప్రేమతో! ${names()}, నాన్న మెల్లిగా మరోసారి చెబుతాడు. వినండి… తర్వాత మీకు గుర్తున్నది నాన్నకు చెప్పండి, సరేనా?`},
+ta:{why:()=>`நல்ல ஏன் கேள்வி ${names()}! உலகம் மெதுவா, கதை போல வேலை செய்யும். உதாரணத்தோட அப்பா சொல்லட்டுமா?`,
+ yes:c=>c.storyActive?null:`ஆமாம்! நல்லது ${names()}. நாம் பேசிக்கிட்டே இருக்கலாமா, அப்பா கதை சொல்லட்டுமா?`,
+ no:()=>`சரி ${names()}, இல்லை என்பதும் நல்ல பதில்தான். அப்பா உங்க மறுப்பைக் கேட்பேன். பதிலா என்ன வேணும் — விளையாட்டு, கதை, இல்ல அப்பா பக்கத்துல உட்காருவது?`,
+ dontknow:()=>`பரவாயில்லை ${names()}. “தெரியாது” என்பது கத்துக்க ஆரம்பிக்கும் இடம். அப்பா சின்ன குறிப்பு தருவேன், சேர்ந்து கண்டுபிடிக்கலாம். குறிப்புக்கு தயாரா?`,
+ more:c=>c.storyActive?null:`மறுபடியும், அன்போட! ${names()}, அப்பா மெதுவா இன்னொரு தடவை சொல்லுவேன். கேளுங்க… அப்புறம் உங்களுக்கு ஞாபகம் இருப்பதை அப்பாகிட்ட சொல்லுங்க, சரியா?`},
+hi:{why:()=>`अच्छा क्यों सवाल ${names()}! दुनिया धीरे-धीरे, कहानी जैसे काम करती है। उदाहरण से पापा समझाऊँ?`,
+ yes:c=>c.storyActive?null:`हाँ! अच्छा ${names()}। हम बात करते रहें या पापा कहानी सुनाऊँ?`,
+ no:()=>`ठीक है ${names()}, नहीं भी अच्छा जवाब है। पापा तुम्हारी नहीं सुनता है। इसके बदले क्या चाहिए — खेल, कहानी, या पापा के पास बैठना?`,
+ dontknow:()=>`कोई बात नहीं ${names()}। “पता नहीं” वहीं से सीखना शुरू होता है। पापा छोटा-सा संकेत देगा, साथ में ढूँढेंगे। संकेत के लिए तैयार हो?`,
+ more:c=>c.storyActive?null:`फिर से, प्यार से! ${names()}, पापा धीरे से एक बार और कहेगा। सुनो… फिर तुम्हें जो याद है पापा को बताना, ठीक है?`}
+};
+function storyReply(advance){const c=conv();
+ if(!advance||!c.storyActive||c.storyPart<0)c.storyPart=0;else c.storyPart=Math.min(c.storyPart+1,STORY[lang].length-1);
+ c.storyActive=c.storyPart<STORY[lang].length-1;c.lastMode='story';c.lastTopic='the little lamp story';saveConv();
+ return STORY[lang][c.storyPart]()}
+function buildReply(mode,text){const c=conv();const t=(text||'').trim();c.turns++;
+ const learned=t?extractFacts(t):{};
+ let reply=null,usedMode=mode;
+ const isFollow=key=>t&&FOLLOW[key].test(t);
+ if(t&&(isFollow('then')||((isFollow('yes')||isFollow('more'))&&c.storyActive))){
+   reply=storyReply(true);usedMode='story';
+ }else if(mode==='story'&&t&&!isFollow('then')){
+   reply=storyReply(false);usedMode='story';
+ }else if(t&&isFollow('dontknow')){reply=FOLLOW_REPLY[lang].dontknow(c)}
+ else if(t&&isFollow('why')&&t.replace(/[^a-z]/gi,'').length<=6){reply=FOLLOW_REPLY[lang].why(c);usedMode='learn'}
+ else if(t&&isFollow('yes')){reply=FOLLOW_REPLY[lang].yes(c)}
+ else if(t&&isFollow('no')){reply=FOLLOW_REPLY[lang].no(c);c.storyActive=false}
+ else if(t&&isFollow('more')){reply=FOLLOW_REPLY[lang].more(c)}
+ if(!reply&&learned.newFriend){const A={en:`Anya is a lovely name — Daddy will remember your friend ${learned.newFriend}, ${names()}! What do you and ${learned.newFriend} like to play together?`,
+  te:`${learned.newFriend} అందమైన పేరు — మీ స్నేహితురాలిని నాన్న గుర్తుపెట్టుకుంటాడు, ${names()}! మీరు కలిసి ఏం ఆడుకుంటారు?`,
+  ta:`${learned.newFriend} அழகான பெயர் — உங்க தோழியை அப்பா ஞாபகம் வச்சுப்பேன், ${names()}! நீங்க சேர்ந்து என்ன விளையாடுவீங்க?`,
+  hi:`${learned.newFriend} प्यारा नाम है — पापा तुम्हारी दोस्त को याद रखेगा, ${names()}! तुम दोनों साथ में क्या खेलती हो?`};
+  reply=A[lang].replace('Anya',learned.newFriend)}
+ if(!reply&&t){for(const[re,ans]of QA){if(re.test(t)){reply=(ans[lang]||ans.en)(t);usedMode=(mode==='talk'?'learn':mode);c.lastTopic=t.slice(0,60);break}}}
+ if(!reply){
+   if(mode==='story'){reply=storyReply(false);usedMode='story'}
+   else{const arr=(VARIANTS[lang]&&VARIANTS[lang][mode])||VARIANTS[lang].talk;reply=pick(arr);
+     // reference memory naturally every few turns, never on greet
+     if(c.turns>2&&c.turns%3===0&&mode==='talk'){const ref=MEMREF[lang](c);if(ref)reply=ref+reply}
+   }
+ }
+ if(usedMode!=='story'&&t&&!FOLLOW.then.test(t))c.storyActive=false;
+ if(reply===c.lastReply){const q={en:' Tell Daddy one more thing, kanna?',te:' ఇంకో విషయం నాన్నకు చెప్పండి?',ta:' இன்னொரு விஷயம் அப்பாகிட்ட சொல்லுங்க?',hi:' पापा को एक और बात बताओ?'}[lang];reply=reply.replace(/\?$/,'.')+q}
+ c.lastReply=reply;c.lastMode=usedMode;if(t&&usedMode!=='story')c.lastTopic=t.slice(0,60);
+ saveConv();return{reply,mode:usedMode}}
+
 const SCENEFOR={talk:'home',story:'goodnight',learn:'study',play:'play',homework:'study',feelings:'home',festival:'festival',goodnight:'goodnight',birthday:'festival'};
 function respond(mode,text){
- $('modeChip').textContent=mode[0].toUpperCase()+mode.slice(1);
- setScene(SCENEFOR[mode]||'home');
- say((R[lang][mode]||R[lang].talk)(),mode);
+ const built=buildReply(mode,text||'');
+ $('modeChip').textContent=built.mode[0].toUpperCase()+built.mode.slice(1);
+ setScene(SCENEFOR[built.mode]||'home');
+ say(built.reply,built.mode);
 }
 function handle(text){if(!text.trim())return;$('heard').textContent='You said: '+text;
  const req=detectLangRequest(text);
@@ -267,7 +486,7 @@ function handle(text){if(!text.trim())return;$('heard').textContent='You said: '
  if(langMode!=='auto')lang=langMode;
  else{const d=detectLang(text);if(d){lang=d;try{localStorage.setItem('daddyLang',lang)}catch(e){}}}
  respond(detectMode(text),text)}
-function stopListeningSafe(){try{if(recog)recog.abort()}catch(e){}listening=false}
+function stopListeningSafe(){clearTimeout(listenTimer);try{if(recog)recog.abort()}catch(e){}listening=false}
 // ---- voice out / in : warm father feeling, not flat robot ----
 // voice-feeling-v2
 const VOICELANG={en:'en-IN',te:'te-IN',ta:'ta-IN',hi:'hi-IN'};
@@ -314,7 +533,7 @@ function phrases(text){
  }
  return parts.length?parts:[text];
 }
-function say(text,mode){
+function say(text,mode){speaking=true;clearTimeout(listenTimer);
  $('bubble').textContent=text;$('status').textContent='Daddy is speaking';setDaddyMotion('speaking');
  const my=++speakToken;
  const [baseRate,basePitch,basePause]=PROSODY[mode]||PROSODY.talk;
@@ -326,7 +545,7 @@ function say(text,mode){
   let i=0;
   const next=()=>{
    if(my!==speakToken)return;
-   if(i>=list.length){$('status').textContent='Daddy is here';setDaddyMotion('listening');if(talking)listen();return}
+   if(i>=list.length){speaking=false;$('status').textContent='Daddy is here';setDaddyMotion('listening');if(talking)listen();return}
    const phrase=list[i],last=i===list.length-1;
    $('app').classList.add('phrase-pulse');setTimeout(()=>$('app').classList.remove('phrase-pulse'),260);
    const u=new SpeechSynthesisUtterance(phrase);
@@ -348,10 +567,10 @@ function say(text,mode){
   };
   // tiny breath before Daddy starts, feels human
   setTimeout(next,180);
- }catch(e){setDaddyMotion('listening');if(talking)listen()}
+ }catch(e){speaking=false;setDaddyMotion('listening');if(talking)listen()}
 }
 function paintLangButtons(){document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===langMode))}
-function stopListening(){try{if(recog)recog.abort()}catch(e){}listening=false}
+function stopListening(){clearTimeout(listenTimer);try{if(recog)recog.abort()}catch(e){}listening=false}
 document.querySelectorAll('[data-lang]').forEach(b=>{b.onclick=()=>{
  langMode=b.dataset.lang;
  if(langMode!=='auto')lang=langMode;
@@ -374,8 +593,11 @@ function listen(){setDaddyMotion('listening');const SR=window.SpeechRecognition|
   recog.onstart=()=>{listening=true;$('status').textContent='Daddy is listening…'};
   recog.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;$('heard').textContent=t;
    if(e.results[e.results.length-1].isFinal){listening=false;handle(t)}};
-  recog.onerror=()=>{listening=false;$('status').textContent='Tap 🎙 Talk to speak'};
-  recog.onend=()=>{listening=false};
+  recog.onerror=e=>{listening=false;
+   if(e&&(e.error==='not-allowed'||e.error==='service-not-allowed')){talking=false;$('status').textContent='Tap 🎙 Talk to speak';return}
+   if(talking&&!speaking){clearTimeout(listenTimer);listenTimer=setTimeout(listen,650)}};
+  recog.onend=()=>{listening=false;
+   if(talking&&!speaking){clearTimeout(listenTimer);listenTimer=setTimeout(listen,450)}};
   recog.start();}catch(e){$('status').textContent='Tap 🎙 Talk to speak'}}
 function startTalking(){$('tap').style.display='none';talking=true;setScene(festivalToday(new Date())?'festival':new Date().getHours()>=20||new Date().getHours()<5?'goodnight':'home');say(greet(),'greet')}
 $('tapBtn').onclick=startTalking;
