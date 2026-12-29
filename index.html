@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Daddy AI">
 <meta name="theme-color" content="#3b2412">
 <title>Vikram Daddy AI</title>
+<!-- voice-feeling-v2: warm father prosody, phrase pauses, best-voice picker -->
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;font-family:-apple-system,system-ui,'Segoe UI',sans-serif;background:#241408;color:#fff}
@@ -32,6 +33,9 @@
 .btn.ghost{background:rgba(0,0,0,.6);color:#fff}
 .modes{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
 .modes button{flex:0 0 auto;border:0;border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.18);color:#fff;font-weight:700}
+.voiceRow{display:flex;gap:6px;align-items:center;padding:8px 2px 0;font-size:13px;font-weight:700}
+.voiceRow button{border:0;border-radius:999px;padding:7px 12px;background:rgba(0,0,0,.55);color:#fff;font-weight:700}
+.voiceRow button.on{background:#fff;color:#33200d}
 #tap{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(20,10,2,.35)}
 #tap button{border:0;border-radius:999px;padding:18px 28px;font-size:20px;font-weight:900;background:#c0392b;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .petals span{position:absolute;top:-20px;width:14px;height:9px;border-radius:50%;background:#f5a623;opacity:.85;animation:fall linear infinite;z-index:2}
@@ -56,6 +60,7 @@
       <button class="btn" id="send">Send</button>
       <button class="btn ghost" id="mic">🎙 Talk</button>
     </div>
+    <div class="voiceRow"><span>Daddy voice:</span><button data-vs="warm">Warm</button><button data-vs="soft">Soft</button><button data-vs="playful">Playful</button></div>
     <div class="modes" id="modes"></div>
   </div>
   <div id="tap"><button id="tapBtn">Tap once — Daddy will start talking</button></div>
@@ -74,7 +79,7 @@ function setScene(s){const img=(s==='study'||s==='play')?'home':s;$('scene').sty
 // marigold petals
 for(let i=0;i<14;i++){const p=document.createElement('span');p.style.left=Math.random()*100+'%';p.style.animationDuration=(7+Math.random()*8)+'s';p.style.animationDelay=(-Math.random()*10)+'s';p.style.background=i%2?'#f5a623':'#e67e22';$('petals').appendChild(p)}
 $('ageChip').textContent='Age '+age()+' · born 15 March 2021';
-$('who').addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')return;document.querySelectorAll('#who button').forEach(b=>b.classList.remove('on'));e.target.classList.add('on');who=e.target.dataset.who;say(greet())});
+$('who').addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')return;document.querySelectorAll('#who button').forEach(b=>b.classList.remove('on'));e.target.classList.add('on');who=e.target.dataset.who;say(greet(),'greet')});
 const MODES=[['Talk','talk'],['Story','story'],['Learn','learn'],['Play','play'],['Homework','homework'],['My heart','feelings'],['Festival','festival'],['Goodnight','goodnight'],['Birthday','birthday']];
 MODES.forEach(([label,m])=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>respond(m,'');$('modes').appendChild(b)});
 // ---- language + intent detection from her words ----
@@ -100,15 +105,15 @@ const INTENTS=[
 ];
 function detectMode(t){for(const[m,re]of INTENTS)if(re.test(t))return m;return 'talk'}
 const R={
-en:{greet:()=>`${names()}, Daddy is here. Come, shall we talk, play and learn together?`,
+en:{greet:()=>`Ayyo, ${names()}! Daddy is here, kanna. Come close… shall we talk, play and learn together?`,
  talk:()=>`Tell Daddy everything, ${names()}. I am listening. What happened today, hmm?`,
  story:()=>`Come close, ${names()}. One small story. In Pondicherry, near the sea, a little lamp wanted to shine for everyone. Every evening it said, “I am small, but my light is full of love.” And you know what? That is exactly like you two.`,
  learn:()=>`Good question, ${names()}! Let us think slowly, step by step. Ask me one thing and Daddy will explain it simply, like a story.`,
  play:()=>`Ready, ${names()}? Daddy game! I spy something yellow like a marigold. Can you find it? One, two, three… go!`,
  homework:()=>`Come, ${names()}, homework is easy with Daddy. Read the first question slowly. We will do one small step at a time, no hurry.`,
- feelings:()=>`Come here, ${names()}. Daddy is holding your hand. It is okay to feel like this. Breathe with me… in… out. Tell Daddy what is in your heart.`,
+ feelings:()=>`Come here, kanna. ${names()}, Daddy is holding your hand. It is okay to feel like this. Breathe with me… in… out. Tell Daddy what is in your heart.`,
  festival:()=>`Happy festival, my darlings! ${names()}, come, let us light the brass lamp, put kolam, and thank God together. Daddy is so proud of you.`,
- goodnight:()=>`Come close, ${names()}. Daddy will tell you a story, then we will sleep. Close your eyes, my darlings. God bless you.`,
+ goodnight:()=>`Come close, chellam. ${names()}… Daddy will tell you a story, then we will sleep. Close your eyes, my darlings. God bless you.`,
  birthday:()=>`Your birthday is 15 March, ${names()}. You were born on 15 March 2021, and that is Daddy's happiest day. You are turning ${age()+ (new Date()<new Date(new Date().getFullYear(),2,15)?1:0)}!`},
 te:{greet:()=>`${names()}, Nanna vachhesadu. Randi, manam matladukundam, aadukundam, nerchukundam.`,
  talk:()=>`Cheppandi ${names()}, Nanna vintunnadu. Ee roju em jarigindi?`,
@@ -154,15 +159,96 @@ const SCENEFOR={talk:'home',story:'goodnight',learn:'study',play:'play',homework
 function respond(mode,text){
  $('modeChip').textContent=mode[0].toUpperCase()+mode.slice(1);
  setScene(SCENEFOR[mode]||'home');
- say((R[lang][mode]||R[lang].talk)());
+ say((R[lang][mode]||R[lang].talk)(),mode);
 }
 function handle(text){if(!text.trim())return;$('heard').textContent='You said: '+text;lang=detectLang(text);respond(detectMode(text),text)}
-// ---- voice out / in ----
+// ---- voice out / in : warm father feeling, not flat robot ----
+// voice-feeling-v2
 const VOICELANG={en:'en-IN',te:'te-IN',ta:'ta-IN',hi:'hi-IN'};
-function say(text){$('bubble').textContent=text;$('status').textContent='Daddy is speaking';
- try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=VOICELANG[lang];u.rate=.92;u.pitch=.9;
-  const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith(VOICELANG[lang].slice(0,2))&&/india|in\b/i.test(v.lang+v.name))||speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith(VOICELANG[lang].slice(0,2)));
-  if(v)u.voice=v;u.onend=()=>{if(talking)listen()};speechSynthesis.speak(u);}catch(e){if(talking)listen()}}
+let voiceStyle='warm';try{voiceStyle=localStorage.getItem('daddyVoiceStyle')||'warm'}catch(e){}
+let cachedVoices=[],speakToken=0;
+function refreshVoices(){try{cachedVoices=speechSynthesis.getVoices()||[]}catch(e){cachedVoices=[]}}
+refreshVoices();try{speechSynthesis.onvoiceschanged=refreshVoices}catch(e){}
+const MALE_HINTS=/rishi|ravi|arjun|karthik|male|man\b|david|daniel|george|hemant|mohan/i;
+const FEMALE_HINTS=/veena|lekha|priya|female|woman|zira|samantha|karen|moira|fiona|tessa|veena/i;
+function pickVoice(){
+ if(!cachedVoices.length)refreshVoices();
+ const want=VOICELANG[lang],base=want.slice(0,2);
+ let best=null,bestScore=-1;
+ for(const v of cachedVoices){
+  const vl=(v.lang||'').toLowerCase().replace('_','-'),name=v.name||'';
+  if(!vl.startsWith(base))continue;
+  let sc=0;
+  if(vl===want.toLowerCase())sc+=50; else if(vl.includes('-in'))sc+=35;
+  if(/india|indian/i.test(name))sc+=20;
+  if(/natural|neural|premium|enhanced|google/i.test(name))sc+=25;
+  if(MALE_HINTS.test(name))sc+=18;
+  if(FEMALE_HINTS.test(name))sc-=6;
+  if(/compact|robot|espeak|festival/i.test(name))sc-=30;
+  if(v.default)sc+=2;
+  if(sc>bestScore){bestScore=sc;best=v}
+ }
+ return best;
+}
+// Emotional prosody per mode: [rate, pitch, pauseMs between phrases]
+const PROSODY={
+ greet:[0.88,0.98,340],talk:[0.86,0.92,300],story:[0.78,0.86,520],
+ learn:[0.84,0.94,320],play:[0.96,1.05,220],homework:[0.82,0.92,360],
+ feelings:[0.74,0.84,560],festival:[0.90,1.02,320],goodnight:[0.72,0.80,650],
+ birthday:[0.92,1.04,300]
+};
+const STYLEMOD={warm:[0,0,0],soft:[-0.07,-0.06,180],playful:[0.07,0.08,-80]};
+function phrases(text){
+ // short breath phrases: sentences first, then commas / ellipses in long ones
+ const parts=[];
+ for(const sent of text.match(/[^.!?…]+[.!?…]*/g)||[text]){
+  const t=sent.trim();if(!t)continue;
+  if(t.length>72&&t.includes(',')){let buf='';for(const c of t.split(',')){buf=buf?buf+','+c:c;if(buf.length>42){parts.push(buf.trim());buf=''}}if(buf.trim())parts.push(buf.trim())}
+  else parts.push(t);
+ }
+ return parts.length?parts:[text];
+}
+function say(text,mode){
+ $('bubble').textContent=text;$('status').textContent='Daddy is speaking';
+ const my=++speakToken;
+ const [baseRate,basePitch,basePause]=PROSODY[mode]||PROSODY.talk;
+ const [sr,sp,spa]=STYLEMOD[voiceStyle]||STYLEMOD.warm;
+ const list=phrases(text);
+ try{
+  speechSynthesis.cancel();
+  const voice=pickVoice();
+  let i=0;
+  const next=()=>{
+   if(my!==speakToken)return;
+   if(i>=list.length){$('status').textContent='Daddy is here';if(talking)listen();return}
+   const phrase=list[i],last=i===list.length-1;
+   const u=new SpeechSynthesisUtterance(phrase);
+   u.lang=VOICELANG[lang];if(voice)u.voice=voice;u.volume=0.96;
+   // vary every phrase: open warm, questions lift, exclamations smile, close soft
+   let rate=baseRate+sr,pitch=basePitch+sp;
+   if(i===0){pitch+=0.04;rate+=0.01}
+   if(phrase.includes('?'))pitch+=0.07;
+   if(phrase.includes('!')){pitch+=0.06;rate+=0.03}
+   if(/…|\.\.\./.test(phrase))rate-=0.05;
+   if(last&&list.length>1){pitch-=0.04;rate-=0.03}
+   pitch+=((i%3)-1)*0.015; // gentle human wobble, never flat
+   u.rate=Math.max(0.55,Math.min(1.08,rate));
+   u.pitch=Math.max(0.6,Math.min(1.25,pitch));
+   i++;
+   u.onend=()=>{if(my===speakToken)setTimeout(next,Math.max(90,basePause+spa+(last?0:0)))};
+   u.onerror=()=>{if(my===speakToken)setTimeout(next,120)};
+   speechSynthesis.speak(u);
+  };
+  // tiny breath before Daddy starts, feels human
+  setTimeout(next,180);
+ }catch(e){if(talking)listen()}
+}
+document.querySelectorAll('[data-vs]').forEach(b=>{
+ b.classList.toggle('on',b.dataset.vs===voiceStyle);
+ b.onclick=()=>{voiceStyle=b.dataset.vs;try{localStorage.setItem('daddyVoiceStyle',voiceStyle)}catch(e){}
+  document.querySelectorAll('[data-vs]').forEach(x=>x.classList.toggle('on',x===b));
+  say(lang==='en'?'Ayyo, kanna. Daddy is here. I love you.':greet(),'greet')};
+});
 function listen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){$('status').textContent='Type to Daddy';return}
  if(listening)return;
@@ -173,7 +259,7 @@ function listen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognit
   recog.onerror=()=>{listening=false;$('status').textContent='Tap 🎙 Talk to speak'};
   recog.onend=()=>{listening=false};
   recog.start();}catch(e){$('status').textContent='Tap 🎙 Talk to speak'}}
-function startTalking(){$('tap').style.display='none';talking=true;setScene(festivalToday(new Date())?'festival':new Date().getHours()>=20||new Date().getHours()<5?'goodnight':'home');say(greet())}
+function startTalking(){$('tap').style.display='none';talking=true;setScene(festivalToday(new Date())?'festival':new Date().getHours()>=20||new Date().getHours()<5?'goodnight':'home');say(greet(),'greet')}
 $('tapBtn').onclick=startTalking;
 $('mic').onclick=()=>{talking=true;$('tap').style.display='none';listen()};
 $('send').onclick=()=>{handle($('txt').value);$('txt').value=''};
