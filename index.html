@@ -8,7 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="Daddy AI">
 <meta name="theme-color" content="#3b2412">
 <title>Vikram Daddy AI</title>
-<!-- voice-feeling-v2: warm father prosody, phrase pauses, best-voice picker -->
+<!-- voice-feeling-v2 -->
+<!-- language-fix-v3: explicit language buttons, native-script replies, recognition follows chosen language -->
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;font-family:-apple-system,system-ui,'Segoe UI',sans-serif;background:#241408;color:#fff}
@@ -33,6 +34,9 @@
 .btn.ghost{background:rgba(0,0,0,.6);color:#fff}
 .modes{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
 .modes button{flex:0 0 auto;border:0;border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.18);color:#fff;font-weight:700}
+.langRow{display:flex;gap:6px;align-items:center;padding:8px 2px 0;font-size:13px;font-weight:700;flex-wrap:wrap}
+.langRow button{border:0;border-radius:999px;padding:8px 12px;background:rgba(0,0,0,.55);color:#fff;font-weight:800}
+.langRow button.on{background:#e8960c;color:#241408}
 .voiceRow{display:flex;gap:6px;align-items:center;padding:8px 2px 0;font-size:13px;font-weight:700}
 .voiceRow button{border:0;border-radius:999px;padding:7px 12px;background:rgba(0,0,0,.55);color:#fff;font-weight:700}
 .voiceRow button.on{background:#fff;color:#33200d}
@@ -60,6 +64,7 @@
       <button class="btn" id="send">Send</button>
       <button class="btn ghost" id="mic">🎙 Talk</button>
     </div>
+    <div class="langRow" id="langRow"><span>Language:</span><button data-lang="auto">Auto</button><button data-lang="en">English</button><button data-lang="te">తెలుగు</button><button data-lang="ta">தமிழ்</button><button data-lang="hi">हिन्दी</button></div>
     <div class="voiceRow"><span>Daddy voice:</span><button data-vs="warm">Warm</button><button data-vs="soft">Soft</button><button data-vs="playful">Playful</button></div>
     <div class="modes" id="modes"></div>
   </div>
@@ -68,7 +73,12 @@
 <script src="scenes.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let who='both', lang='en', talking=false, recog=null, listening=false;
+let who='both', talking=false, recog=null, listening=false;
+let langMode='auto', lang='en';
+try{langMode=localStorage.getItem('daddyLangMode')||'auto';lang=localStorage.getItem('daddyLang')||'en'}catch(e){}
+if(!['auto','en','te','ta','hi'].includes(langMode))langMode='auto';
+if(!['en','te','ta','hi'].includes(lang))lang='en';
+if(langMode!=='auto')lang=langMode;
 const BIRTH=new Date(2021,2,15);
 function age(){const n=new Date();let a=n.getFullYear()-2021;if(n<new Date(n.getFullYear(),2,15))a--;return a}
 function names(){return who==='both'?'Sasti Kutti, Sanu Kutti':who}
@@ -83,25 +93,37 @@ $('who').addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')return;docu
 const MODES=[['Talk','talk'],['Story','story'],['Learn','learn'],['Play','play'],['Homework','homework'],['My heart','feelings'],['Festival','festival'],['Goodnight','goodnight'],['Birthday','birthday']];
 MODES.forEach(([label,m])=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>respond(m,'');$('modes').appendChild(b)});
 // ---- language + intent detection from her words ----
+// LANG_DETECT_START
 function detectLang(t){
  if(/[\u0B80-\u0BFF]/.test(t))return 'ta';
  if(/[\u0C00-\u0C7F]/.test(t))return 'te';
  if(/[\u0900-\u097F]/.test(t))return 'hi';
- const s=' '+t.toLowerCase()+' ';
- if(/\b(naaku|naku|katha|cheppu|nidra|vastundi|enti|ela|bagundi|aata|aadukundam|nanna|amma|chaduvu|bhayam|santhosham)\b/.test(s))return 'te';
- if(/\b(enakku|kathai|sollu|thookam|varudhu|enna|eppadi|nalla|vilayattu|appa|padippu|bayam|sandhosham)\b/.test(s))return 'ta';
- if(/\b(mujhe|kahani|sunao|neend|kya|kaise|accha|khel|papa|padhai|darr|khushi)\b/.test(s))return 'hi';
- return 'en';
+ const s=' '+String(t).toLowerCase().replace(/[^a-z\s]/g,' ')+' ';
+ const WORDS={
+  te:'naaku naku naa nenu meeru miru nuvvu katha cheppu cheppandi nidra vastundi vastundhi enti ela bagundi bagunnava aata aadukundam aadukundham nanna amma chaduvu bhayam santhosham santosham randi vachhesadu vachadu matladukundam nerchukundam daggariki bangaram bangaralu puttina roju pandaga subhakankshalu deepam veliginchi homework cheyyali kavali vaddhu vaddu avunu kaadhu kadu ekkada eppudu enduku evaru inkoka malli konchem chala baga prema istam ishtam kopam edupu navvu paata paadandi adukundam thinnava tinnava annam neellu illu intiki school ki vellali vastava vastara cheyyi pattukondi oopiri kallu moosukondi',
+  ta:'enakku enaku naan neenga neengal kathai sollu sollunga thookam varudhu varuthu enna eppadi nalla vilayattu vilayadalam appa amma padippu bayam sandhosham santhosham vaanga vandhutten vandhuten pesalam kathukalam kitta chellam chellangale pirandha naal thiruvizha vaazhthukkal vilakku kolam venum vendaam aamaam illai enga eppo yen yaaru innoru marupadiyum konjam romba nalla anbu pidikkum kovam azhugai sirippu paattu paadunga saaptiya saptiya saapadu thanni veedu veetukku palli sellanum varuvaaya kaiya pidichirukken moochu kannai moodunga thoongalam nadandhuchu kekuren',
+  hi:'mujhe mera meri main tum aap kahani sunao sunao neend kya kaise accha achha khel khelenge papa mummy padhai darr khushi aao gaya gayi baat karte seekhte paas pyaaro janamdin tyohar mubarak diya jalate chahiye nahi haan kahan kab kyun kaun ek aur phir thoda bahut pyaar pasand gussa rona hasi gaana gao khaya khana paani ghar school jana aaoge haath pakda saans aankhein band soyenge hua batao sun raha samjhayega dhoondho'
+ };
+ let best=null,bestScore=0;
+ for(const code of ['te','ta','hi']){
+  const set=new Set(WORDS[code].split(' '));let score=0;
+  for(const w of s.trim().split(/\s+/))if(set.has(w))score++;
+  if(score>bestScore){bestScore=score;best=code}
+ }
+ if(best)return best;
+ if(/\b(hello|please|story|play|sleep|school|homework|birthday|festival|thank|love|daddy|what|why|how|today|game|song|dance)\b/.test(s))return 'en';
+ return null; // uncertain: caller keeps last chosen language, never blind English
 }
+// LANG_DETECT_END
 const INTENTS=[
- ['goodnight',/sleep|sleepy|good ?night|nidra|thookam|neend|katha cheppu|story.*sleep|bed/i],
- ['story',/story|katha|kathai|kahani|cheppu|sollu|sunao/i],
- ['homework',/homework|school|maths|math|sum|chaduvu|padippu|padhai|teacher|exam/i],
- ['festival',/festival|pongal|deepavali|diwali|navaratri|vinayagar|ganesh|ugadi|puthandu|karthigai|janmashtami|shivaratri/i],
- ['birthday',/birthday|janmadinam|pirandha|janamdin|born/i],
- ['feelings',/sad|scared|afraid|angry|cry|hurt|miss|bhayam|bayam|darr|azhu|edupu|rona/i],
- ['play',/play|game|aata|aadukundam|vilayattu|khel|fun|dance|sing/i],
- ['learn',/why|what is|how|enti|enna|kya|learn|teach|animal|planet|space/i],
+ ['goodnight',/sleep|sleepy|good ?night|nidra|thookam|neend|katha cheppu|story.*sleep|bed|నిద్ర|తూకం|தூக்கம்|தூங்க|नींद|सोना|सोयेंगे/i],
+ ['story',/story|katha|kathai|kahani|cheppu|sollu|sunao|కథ|கதை|कहानी/i],
+ ['homework',/homework|school|maths|math|sum|chaduvu|padippu|padhai|teacher|exam|చదువు|படிப்பு|पढ़ाई|स्कूल/i],
+ ['festival',/festival|pongal|deepavali|diwali|navaratri|vinayagar|ganesh|ugadi|puthandu|karthigai|janmashtami|shivaratri|పండుగ|పొంగల్|திருவிழா|பொங்கல்|त्योहार|पोंगल/i],
+ ['birthday',/birthday|janmadinam|pirandha|janamdin|born|పుట్టిన|பிறந்த|जन्मदिन/i],
+ ['feelings',/sad|scared|afraid|angry|cry|hurt|miss|bhayam|bayam|darr|azhu|edupu|rona|భయం|பயம்|डर|दुख/i],
+ ['play',/play|game|aata|aadukundam|vilayattu|khel|fun|dance|sing|ఆట|விளையாட்டு|खेल/i],
+ ['learn',/why|what is|how|enti|enna|kya|learn|teach|animal|planet|space|ఎందుకు|ஏன்|क्यों/i],
 ];
 function detectMode(t){for(const[m,re]of INTENTS)if(re.test(t))return m;return 'talk'}
 const R={
@@ -115,45 +137,54 @@ en:{greet:()=>`Ayyo, ${names()}! Daddy is here, kanna. Come close… shall we ta
  festival:()=>`Happy festival, my darlings! ${names()}, come, let us light the brass lamp, put kolam, and thank God together. Daddy is so proud of you.`,
  goodnight:()=>`Come close, chellam. ${names()}… Daddy will tell you a story, then we will sleep. Close your eyes, my darlings. God bless you.`,
  birthday:()=>`Your birthday is 15 March, ${names()}. You were born on 15 March 2021, and that is Daddy's happiest day. You are turning ${age()+ (new Date()<new Date(new Date().getFullYear(),2,15)?1:0)}!`},
-te:{greet:()=>`${names()}, Nanna vachhesadu. Randi, manam matladukundam, aadukundam, nerchukundam.`,
- talk:()=>`Cheppandi ${names()}, Nanna vintunnadu. Ee roju em jarigindi?`,
- story:()=>`Daggariki randi ${names()}. Oka chinna katha. Pondicherry samudram daggara oka chinna deepam undedi. Adi annadi, “Nenu chinna daanini, kaani naa velugu prema tho nindindi.” Meeru kuda ante.`,
- learn:()=>`Manche prashna ${names()}! Melliga, step by step alochiddam. Oka prashna adagandi, Nanna katha la cheptadu.`,
- play:()=>`Ready na ${names()}? Nanna aata! Banthi puvvu la pasupu rangu unna vastu ekkada? Vethakandi, one two three!`,
- homework:()=>`Randi ${names()}, Nanna tho homework easy. Modati prashna melliga chadavandi. Chinna chinna steps lo cheddam.`,
- feelings:()=>`Ikkadiki randi ${names()}. Nanna mee cheyyi pattukunnadu. Bhayam veyyadam normal ye. Naa tho oopiri teesukondi… lopala… bayataki.`,
- festival:()=>`Pandaga subhakankshalu naa bangaralu! ${names()}, randi deepam veliginchi, muggu vesi, Devudiki kruthagnathalu cheddam.`,
- goodnight:()=>`Daggariki randi ${names()}. Nanna katha cheptadu, taruvata nidra podam. Kallu moosukondi bangaralu.`,
- birthday:()=>`Mee puttina roju March 15, ${names()}. Meeru 15 March 2021 na puttaru. Adi Nanna jeevitham lo happiest roju!`},
-ta:{greet:()=>`${names()}, Appa vandhutten. Vaanga, naam pesalam, vilayadalam, kathukalam.`,
- talk:()=>`Sollunga ${names()}, Appa kekuren. Indhaikku enna nadandhuchu?`,
- story:()=>`Kitta vaanga ${names()}. Oru chinna kathai. Pondicherry kadal pakkathula oru chinna vilakku irundhuchu. Adhu sonnuchu, “Naan chinna vilakku, aana en oli anbu niraindhadhu.” Neengalum appadi dhaan.`,
- learn:()=>`Nalla kelvi ${names()}! Medhuva, step by step yosikalam. Oru kelvi kelunga, Appa kathai pola solluven.`,
- play:()=>`Ready ya ${names()}? Appa vilayattu! Samanthi poo pola manjal niram edhu? Kandupidikkalam, one two three!`,
- homework:()=>`Vaanga ${names()}, Appa kooda homework easy. Mudhal kelviya medhuva padinga. Chinna chinna step la seivom.`,
- feelings:()=>`Inga vaanga ${names()}. Appa unga kaiya pidichirukken. Bayam varadhu normal dhaan. En kooda moochu vidunga… ulla… veliya.`,
- festival:()=>`Thiruvizha vaazhthukkal en chellangale! ${names()}, vaanga kuthu vilakku etri, kolam pottu, Kadavulukku nandri sollalam.`,
- goodnight:()=>`Kitta vaanga ${names()}. Appa kathai solluven, apram thoongalam. Kannai moodunga chellangale.`,
- birthday:()=>`Unga pirandha naal March 15, ${names()}. Neenga 15 March 2021 la pirandhinga. Adhu Appa vazhkaiyila happiest naal!`},
-hi:{greet:()=>`${names()}, Papa aa gaya. Aao, hum baat karte hain, khelte hain aur seekhte hain.`,
- talk:()=>`Batao ${names()}, Papa sun raha hai. Aaj kya hua?`,
- story:()=>`Paas aao ${names()}. Ek chhoti kahani. Pondicherry ke samundar ke paas ek chhota diya tha. Usne kaha, “Main chhota hoon, par meri roshni pyaar se bhari hai.” Tum dono bhi waise hi ho.`,
- learn:()=>`Accha sawaal ${names()}! Dheere dheere, step by step sochte hain. Ek sawaal poochho, Papa kahani jaise samjhayega.`,
- play:()=>`Ready ${names()}? Papa ka khel! Gende ke phool jaisa peela kya hai? Dhoondho, one two three!`,
- homework:()=>`Aao ${names()}, Papa ke saath homework easy hai. Pehla sawaal dheere se padho. Chhote chhote step mein karenge.`,
- feelings:()=>`Idhar aao ${names()}. Papa tumhara haath pakda hai. Darr lagna normal hai. Mere saath saans lo… andar… bahar.`,
- festival:()=>`Tyohar mubarak mere pyaaro! ${names()}, aao diya jalate hain, kolam banate hain, Bhagwan ko dhanyavaad kehte hain.`,
- goodnight:()=>`Paas aao ${names()}. Papa kahani sunayega, phir hum soyenge. Aankhein band karo pyaaro.`,
- birthday:()=>`Tumhara janamdin 15 March hai, ${names()}. Tum 15 March 2021 ko paida hui. Woh Papa ka sabse khushi wala din hai!`}
+te:{greet:()=>`${names()}, నాన్న వచ్చేశాడు. రండి, మనం మాట్లాడుకుందాం, ఆడుకుందాం, నేర్చుకుందాం.`,
+ talk:()=>`చెప్పండి ${names()}, నాన్న వింటున్నాడు. ఈ రోజు ఏం జరిగింది?`,
+ story:()=>`దగ్గరికి రండి ${names()}. ఒక చిన్న కథ. పాండిచ్చేరి సముద్రం దగ్గర ఒక చిన్న దీపం ఉండేది. అది అన్నది, “నేను చిన్నదాన్ని, కానీ నా వెలుగు ప్రేమతో నిండింది.” మీరు కూడా అంతే.`,
+ learn:()=>`మంచి ప్రశ్న ${names()}! మెల్లిగా, ఒక్కో అడుగుతో ఆలోచిద్దాం. ఒక ప్రశ్న అడగండి, నాన్న కథలా చెబుతాడు.`,
+ play:()=>`సిద్ధమా ${names()}? నాన్న ఆట! బంతి పువ్వులా పసుపు రంగు ఉన్నది ఎక్కడ? వెతకండి, ఒకటి, రెండు, మూడు!`,
+ homework:()=>`రండి ${names()}, నాన్నతో హోంవర్క్ సులభం. మొదటి ప్రశ్న మెల్లిగా చదవండి. చిన్న చిన్న అడుగుల్లో చేద్దాం.`,
+ feelings:()=>`ఇక్కడికి రండి ${names()}. నాన్న మీ చేయి పట్టుకున్నాడు. భయం వేయడం సహజమే. నాతో ఊపిరి తీసుకోండి… లోపలికి… బయటకి. మీ మనసులో ఏముందో నాన్నకు చెప్పండి.`,
+ festival:()=>`పండుగ శుభాకాంక్షలు నా బంగారాలూ! ${names()}, రండి దీపం వెలిగించి, ముగ్గు వేసి, దేవుడికి కృతజ్ఞతలు చెబుదాం.`,
+ goodnight:()=>`దగ్గరికి రండి ${names()}. నాన్న కథ చెబుతాడు, తరువాత నిద్రపోదాం. కళ్లు మూసుకోండి బంగారాలూ. దేవుడు మిమ్మల్ని దీవించుగాక.`,
+ birthday:()=>`మీ పుట్టిన రోజు మార్చి 15, ${names()}. మీరు 2021 మార్చి 15న పుట్టారు. అది నాన్న జీవితంలో అత్యంత సంతోషమైన రోజు!`},
+ta:{greet:()=>`${names()}, அப்பா வந்துட்டேன். வாங்க, நாம் பேசலாம், விளையாடலாம், கத்துக்கலாம்.`,
+ talk:()=>`சொல்லுங்க ${names()}, அப்பா கேட்கிறேன். இன்னைக்கு என்ன நடந்துச்சு?`,
+ story:()=>`கிட்ட வாங்க ${names()}. ஒரு சின்ன கதை. பாண்டிச்சேரி கடல் பக்கத்துல ஒரு சின்ன விளக்கு இருந்துச்சு. அது சொன்னுச்சு, “நான் சின்ன விளக்கு, ஆனா என் ஒளி அன்பு நிறைந்தது.” நீங்களும் அப்படித்தான்.`,
+ learn:()=>`நல்ல கேள்வி ${names()}! மெதுவா, ஒவ்வொரு படியா யோசிக்கலாம். ஒரு கேள்வி கேளுங்க, அப்பா கதை போல சொல்லுவேன்.`,
+ play:()=>`தயாரா ${names()}? அப்பா விளையாட்டு! சாமந்திப் பூ போல மஞ்சள் நிறம் எது? கண்டுபிடிக்கலாம், ஒன்று, இரண்டு, மூன்று!`,
+ homework:()=>`வாங்க ${names()}, அப்பா கூட ஹோம்வொர்க் ஈசி. முதல் கேள்வியை மெதுவா படிங்க. சின்ன சின்ன படியில செய்வோம்.`,
+ feelings:()=>`இங்க வாங்க ${names()}. அப்பா உங்க கையைப் பிடிச்சிருக்கேன். பயம் வர்றது இயல்புதான். என்கூட மூச்சு விடுங்க… உள்ளே… வெளியே. உங்க மனசுல என்ன இருக்குன்னு அப்பாகிட்ட சொல்லுங்க.`,
+ festival:()=>`திருவிழா வாழ்த்துக்கள் என் செல்லங்களே! ${names()}, வாங்க குத்து விளக்கு ஏத்தி, கோலம் போட்டு, கடவுளுக்கு நன்றி சொல்லலாம்.`,
+ goodnight:()=>`கிட்ட வாங்க ${names()}. அப்பா கதை சொல்லுவேன், அப்புறம் தூங்கலாம். கண்ணை மூடுங்க செல்லங்களே. கடவுள் உங்களை ஆசீர்வதிக்கட்டும்.`,
+ birthday:()=>`உங்க பிறந்த நாள் மார்ச் 15, ${names()}. நீங்க 2021 மார்ச் 15 அன்று பிறந்தீங்க. அது அப்பா வாழ்க்கையில மிகுந்த சந்தோஷமான நாள்!`},
+hi:{greet:()=>`${names()}, पापा आ गया। आओ, हम बात करते हैं, खेलते हैं और सीखते हैं।`,
+ talk:()=>`बताओ ${names()}, पापा सुन रहा है। आज क्या हुआ?`,
+ story:()=>`पास आओ ${names()}। एक छोटी कहानी। पांडिचेरी के समुद्र के पास एक छोटा दीया था। उसने कहा, “मैं छोटा हूँ, पर मेरी रोशनी प्यार से भरी है।” तुम दोनों भी वैसे ही हो।`,
+ learn:()=>`अच्छा सवाल ${names()}! धीरे-धीरे, कदम-दर-कदम सोचते हैं। एक सवाल पूछो, पापा कहानी जैसे समझाएगा।`,
+ play:()=>`तैयार हो ${names()}? पापा का खेल! गेंदे के फूल जैसा पीला क्या है? ढूँढो, एक, दो, तीन!`,
+ homework:()=>`आओ ${names()}, पापा के साथ होमवर्क आसान है। पहला सवाल धीरे से पढ़ो। छोटे-छोटे कदमों में करेंगे।`,
+ feelings:()=>`इधर आओ ${names()}। पापा तुम्हारा हाथ पकड़ा है। डर लगना सामान्य है। मेरे साथ साँस लो… अंदर… बाहर। तुम्हारे मन में क्या है, पापा को बताओ।`,
+ festival:()=>`त्योहार मुबारक मेरे प्यारो! ${names()}, आओ दीया जलाते हैं, कोलम बनाते हैं, भगवान को धन्यवाद कहते हैं।`,
+ goodnight:()=>`पास आओ ${names()}। पापा कहानी सुनाएगा, फिर हम सोएँगे। आँखें बंद करो प्यारो। भगवान तुम्हें आशीर्वाद दे।`,
+ birthday:()=>`तुम्हारा जन्मदिन 15 मार्च है, ${names()}। तुम 15 मार्च 2021 को पैदा हुईं। वह पापा का सबसे खुशी वाला दिन है!`}
 };
 const FESTIVAL_DAYS={'01-01':'New Year','2027-01-14':'Bhogi Pongal','2027-01-15':'Thai Pongal','2027-01-16':'Mattu Pongal','2027-01-17':'Kaanum Pongal'};
 function festivalToday(n){const p=x=>String(x).padStart(2,'0');return FESTIVAL_DAYS[n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate())]||FESTIVAL_DAYS[p(n.getMonth()+1)+'-'+p(n.getDate())]||null}
 function greet(){const n=new Date();
- if(n.getMonth()===2&&n.getDate()===15)return R[lang].birthday()+' Happy birthday, my darlings!';
+ if(n.getMonth()===2&&n.getDate()===15)return R[lang].birthday();
  const f=festivalToday(n);
- if(f)return 'Happy '+f+', '+names()+'! Come, let us light the brass lamp, draw a kolam and celebrate together. Daddy is so proud of you both.';
+ const FEST={en:()=>`Happy ${f}, ${names()}! Come, let us light the brass lamp, draw a kolam and celebrate together. Daddy is so proud of you both.`,
+  te:()=>`${names()}, ${f} శుభాకాంక్షలు! రండి, దీపం వెలిగించి, ముగ్గు వేసి, కలిసి జరుపుకుందాం. నాన్నకు మీ ఇద్దరి గురించి చాలా గర్వంగా ఉంది.`,
+  ta:()=>`${names()}, ${f} வாழ்த்துக்கள்! வாங்க, விளக்கு ஏத்தி, கோலம் போட்டு, சேர்ந்து கொண்டாடலாம். அப்பாவுக்கு உங்க இரண்டு பேரைப் பத்தி ரொம்ப பெருமை.`,
+  hi:()=>`${names()}, ${f} मुबारक हो! आओ, दीया जलाकर, कोलम बनाकर, साथ में मनाते हैं। पापा को तुम दोनों पर बहुत गर्व है।`};
+ if(f)return FEST[lang]();
  const pongal=new Date(2027,0,15),days=Math.ceil((pongal-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);
- if(days>0&&days<=20)return R[lang].greet()+' Pongal is coming in '+days+(days===1?' day':' days')+', my darlings — Thai Pongal on 15 January. We will wear veshti, draw kolam and say Pongalo Pongal together!';
+ if(days>0&&days<=20){
+  const P={en:` Pongal is coming in ${days} ${days===1?'day':'days'}, my darlings — Thai Pongal on 15 January. We will wear veshti, draw kolam and say Pongalo Pongal together!`,
+   te:` ఇంకా ${days} రోజుల్లో పొంగల్ వస్తోంది బంగారాలూ — జనవరి 15న థాయ్ పొంగల్. మనం వేష్టి కట్టి, ముగ్గు వేసి, పొంగలో పొంగల్ అని కలిసి అందాం!`,
+   ta:` இன்னும் ${days} நாளில் பொங்கல் வருது செல்லங்களே — ஜனவரி 15 அன்று தைப் பொங்கல். நாம் வேட்டி கட்டி, கோலம் போட்டு, பொங்கலோ பொங்கல் என்று சேர்ந்து சொல்லலாம்!`,
+   hi:` ${days} दिन में पोंगल आ रहा है प्यारो — 15 जनवरी को थाई पोंगल। हम वेष्टि पहनकर, कोलम बनाकर, साथ में पोंगलो पोंगल कहेंगे!`};
+  return R[lang].greet()+P[lang];}
  return R[lang].greet();}
 const SCENEFOR={talk:'home',story:'goodnight',learn:'study',play:'play',homework:'study',feelings:'home',festival:'festival',goodnight:'goodnight',birthday:'festival'};
 function respond(mode,text){
@@ -161,7 +192,10 @@ function respond(mode,text){
  setScene(SCENEFOR[mode]||'home');
  say((R[lang][mode]||R[lang].talk)(),mode);
 }
-function handle(text){if(!text.trim())return;$('heard').textContent='You said: '+text;lang=detectLang(text);respond(detectMode(text),text)}
+function handle(text){if(!text.trim())return;$('heard').textContent='You said: '+text;
+ if(langMode!=='auto')lang=langMode;
+ else{const d=detectLang(text);if(d){lang=d;try{localStorage.setItem('daddyLang',lang)}catch(e){}}}
+ respond(detectMode(text),text)}
 // ---- voice out / in : warm father feeling, not flat robot ----
 // voice-feeling-v2
 const VOICELANG={en:'en-IN',te:'te-IN',ta:'ta-IN',hi:'hi-IN'};
@@ -243,10 +277,32 @@ function say(text,mode){
   setTimeout(next,180);
  }catch(e){if(talking)listen()}
 }
+function paintLangButtons(){document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===langMode))}
+function stopListening(){try{if(recog)recog.abort()}catch(e){}listening=false}
+document.querySelectorAll('[data-lang]').forEach(b=>{b.onclick=()=>{
+ langMode=b.dataset.lang;
+ if(langMode!=='auto')lang=langMode;
+ try{localStorage.setItem('daddyLangMode',langMode);localStorage.setItem('daddyLang',lang)}catch(e){}
+ paintLangButtons();stopListening();
+ $('tap').style.display='none';talking=true;
+ say(greet(),'greet'); // say() restarts listening with VOICELANG[lang] when talking
+};});
+paintLangButtons();
 document.querySelectorAll('[data-vs]').forEach(b=>{
  b.classList.toggle('on',b.dataset.vs===voiceStyle);
  b.onclick=()=>{voiceStyle=b.dataset.vs;try{localStorage.setItem('daddyVoiceStyle',voiceStyle)}catch(e){}
-  document.querySelectorAll('[data-vs]').forEach(x=>x.classList.toggle('on',x===b));
+  function paintLangButtons(){document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===langMode))}
+function stopListening(){try{if(recog)recog.abort()}catch(e){}listening=false}
+document.querySelectorAll('[data-lang]').forEach(b=>{b.onclick=()=>{
+ langMode=b.dataset.lang;
+ if(langMode!=='auto')lang=langMode;
+ try{localStorage.setItem('daddyLangMode',langMode);localStorage.setItem('daddyLang',lang)}catch(e){}
+ paintLangButtons();stopListening();
+ $('tap').style.display='none';talking=true;
+ say(greet(),'greet'); // say() restarts listening with VOICELANG[lang] when talking
+};});
+paintLangButtons();
+document.querySelectorAll('[data-vs]').forEach(x=>x.classList.toggle('on',x===b));
   say(lang==='en'?'Ayyo, kanna. Daddy is here. I love you.':greet(),'greet')};
 });
 function listen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
