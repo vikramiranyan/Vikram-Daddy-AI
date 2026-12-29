@@ -10,13 +10,23 @@
 <title>Vikram Daddy AI</title>
 <!-- voice-feeling-v2 -->
 <!-- language-fix-v3: explicit language buttons, native-script replies, recognition follows chosen language -->
+<!-- moving-daddy-v4: looping photoreal talking Daddy video, idle motion while listening, animated poster fallback -->
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;font-family:-apple-system,system-ui,'Segoe UI',sans-serif;background:#241408;color:#fff}
 #app{position:relative;height:100dvh;overflow:hidden}
 #scene{position:absolute;inset:0;background-size:cover;background-position:center 25%;transition:opacity .6s;animation:breathe 7s ease-in-out infinite}
-@keyframes breathe{0%,100%{transform:scale(1.02)}50%{transform:scale(1.06) translateY(-6px)}}
-#shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45),transparent 30%,transparent 55%,rgba(0,0,0,.78))}
+#daddyVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 25%;z-index:1;opacity:0;transition:opacity .5s;transform:scale(1.045);will-change:transform}
+#app.video-on #daddyVideo{opacity:1}
+#app.speaking #daddyVideo{animation:talkMove .92s ease-in-out infinite}
+#app.listening #daddyVideo{animation:idleSway 6.5s ease-in-out infinite}
+#app.speaking #scene{animation:talkMove .92s ease-in-out infinite}
+#app.listening #scene{animation:breathe 7s ease-in-out infinite}
+#app.phrase-pulse #daddyVideo,#app.phrase-pulse #scene{filter:brightness(1.07)}
+@keyframes breathe{0%,100%{transform:scale(1.03) translateY(0) rotate(0deg)}50%{transform:scale(1.065) translateY(-7px) rotate(.25deg)}}
+@keyframes idleSway{0%,100%{transform:scale(1.045) translate(0,0) rotate(0deg)}33%{transform:scale(1.06) translate(-5px,-6px) rotate(-.35deg)}66%{transform:scale(1.055) translate(5px,-3px) rotate(.35deg)}}
+@keyframes talkMove{0%,100%{transform:scale(1.05) translateY(0) rotate(0deg)}25%{transform:scale(1.065) translate(-4px,-7px) rotate(-.45deg)}50%{transform:scale(1.075) translateY(-10px) rotate(0deg)}75%{transform:scale(1.065) translate(4px,-6px) rotate(.45deg)}}
+#shade{position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(0,0,0,.45),transparent 30%,transparent 55%,rgba(0,0,0,.78))}
 .top{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;z-index:3}
 .pill{display:flex;background:rgba(0,0,0,.55);border-radius:999px;padding:4px;backdrop-filter:blur(6px)}
 .pill button{border:0;background:transparent;color:#fff;padding:8px 14px;border-radius:999px;font-weight:700;font-size:15px}
@@ -48,7 +58,7 @@
 </head>
 <body>
 <div id="app">
-  <div id="scene"></div><div id="shade"></div><div class="petals" id="petals"></div>
+  <div id="scene"></div><video id="daddyVideo" muted loop playsinline autoplay preload="auto" poster="assets/home.jpg"></video><div id="shade"></div><div class="petals" id="petals"></div>
   <div class="top">
     <div class="pill" id="who">
       <button data-who="Sasti Kutti">Sasti</button><button data-who="both" class="on">Both</button><button data-who="Sanu Kutti">Sanu</button>
@@ -71,6 +81,7 @@
   <div id="tap"><button id="tapBtn">Tap once — Daddy will start talking</button></div>
 </div>
 <script src="scenes.js"></script>
+<script src="videos.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 let who='both', talking=false, recog=null, listening=false;
@@ -83,9 +94,28 @@ const BIRTH=new Date(2021,2,15);
 function age(){const n=new Date();let a=n.getFullYear()-2021;if(n<new Date(n.getFullYear(),2,15))a--;return a}
 function names(){return who==='both'?'Sasti Kutti, Sanu Kutti':who}
 const SCENEINFO={home:'Our Pondicherry home',festival:'Festival Daddy · veshti & marigolds',goodnight:'Goodnight story Daddy',study:'Study corner · smart shirt',play:'Courtyard play · casual Daddy'};
+const DADDY_VIDEO={home:'home',study:'home',play:'home',goodnight:'goodnight',festival:'festival'};
+let currentVideo='';const videoURLs={};
+function daddyVideoURL(key){if(videoURLs[key])return videoURLs[key];
+ try{const b64=(window.DADDY_VIDEOS||{})[key];if(!b64)return 'assets/daddy-'+key+'.mp4';
+  const bin=atob(b64),bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  videoURLs[key]=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));return videoURLs[key];
+ }catch(e){return 'assets/daddy-'+key+'.mp4'}}
+function playDaddy(rate){const v=$('daddyVideo');if(!v)return;v.muted=true;v.playsInline=true;try{v.playbackRate=rate||1}catch(e){}
+ const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{/* poster fallback keeps moving via CSS */});}
+function setDaddyMotion(state){const app=$('app');app.classList.toggle('speaking',state==='speaking');app.classList.toggle('listening',state!=='speaking');
+ playDaddy(state==='speaking'?1:0.52);}
 function setScene(s){const img=(s==='study'||s==='play')?'home':s;$('scene').style.backgroundImage=`url(${window.SCENES[img]})`;
  $('scene').style.filter=s==='study'?'brightness(1.08) saturate(1.1)':s==='play'?'brightness(1.15) saturate(1.25)':'none';
- $('sceneChip').textContent=SCENEINFO[s]||SCENEINFO.home;}
+ $('sceneChip').textContent=SCENEINFO[s]||SCENEINFO.home;
+ const src=daddyVideoURL(DADDY_VIDEO[s]||'home'),v=$('daddyVideo');
+ v.poster='assets/'+img+'.jpg';
+ if(currentVideo!==src){currentVideo=src;v.src=src;v.load();}
+ v.style.filter=s==='study'?'brightness(1.08) saturate(1.1)':s==='play'?'brightness(1.15) saturate(1.25)':'none';
+ playDaddy($('app').classList.contains('speaking')?1:0.52);}
+$('daddyVideo').addEventListener('canplay',()=>{$('app').classList.add('video-on');playDaddy($('app').classList.contains('speaking')?1:0.52)});
+$('daddyVideo').addEventListener('error',()=>{$('app').classList.remove('video-on')},true);
 // marigold petals
 for(let i=0;i<14;i++){const p=document.createElement('span');p.style.left=Math.random()*100+'%';p.style.animationDuration=(7+Math.random()*8)+'s';p.style.animationDelay=(-Math.random()*10)+'s';p.style.background=i%2?'#f5a623':'#e67e22';$('petals').appendChild(p)}
 $('ageChip').textContent='Age '+age()+' · born 15 March 2021';
@@ -243,7 +273,7 @@ function phrases(text){
  return parts.length?parts:[text];
 }
 function say(text,mode){
- $('bubble').textContent=text;$('status').textContent='Daddy is speaking';
+ $('bubble').textContent=text;$('status').textContent='Daddy is speaking';setDaddyMotion('speaking');
  const my=++speakToken;
  const [baseRate,basePitch,basePause]=PROSODY[mode]||PROSODY.talk;
  const [sr,sp,spa]=STYLEMOD[voiceStyle]||STYLEMOD.warm;
@@ -254,8 +284,9 @@ function say(text,mode){
   let i=0;
   const next=()=>{
    if(my!==speakToken)return;
-   if(i>=list.length){$('status').textContent='Daddy is here';if(talking)listen();return}
+   if(i>=list.length){$('status').textContent='Daddy is here';setDaddyMotion('listening');if(talking)listen();return}
    const phrase=list[i],last=i===list.length-1;
+   $('app').classList.add('phrase-pulse');setTimeout(()=>$('app').classList.remove('phrase-pulse'),260);
    const u=new SpeechSynthesisUtterance(phrase);
    u.lang=VOICELANG[lang];if(voice)u.voice=voice;u.volume=0.96;
    // vary every phrase: open warm, questions lift, exclamations smile, close soft
@@ -275,7 +306,7 @@ function say(text,mode){
   };
   // tiny breath before Daddy starts, feels human
   setTimeout(next,180);
- }catch(e){if(talking)listen()}
+ }catch(e){setDaddyMotion('listening');if(talking)listen()}
 }
 function paintLangButtons(){document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===langMode))}
 function stopListening(){try{if(recog)recog.abort()}catch(e){}listening=false}
@@ -305,7 +336,7 @@ paintLangButtons();
 document.querySelectorAll('[data-vs]').forEach(x=>x.classList.toggle('on',x===b));
   say(lang==='en'?'Ayyo, kanna. Daddy is here. I love you.':greet(),'greet')};
 });
-function listen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function listen(){setDaddyMotion('listening');const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){$('status').textContent='Type to Daddy';return}
  if(listening)return;
  try{recog=new SR();recog.lang=VOICELANG[lang];recog.interimResults=true;recog.continuous=false;
@@ -322,6 +353,7 @@ $('send').onclick=()=>{handle($('txt').value);$('txt').value=''};
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click()});
 // auto talking mode on open (browsers may require the one tap above)
 setScene(festivalToday(new Date())?'festival':new Date().getHours()>=20||new Date().getHours()<5?'goodnight':'home');
+setDaddyMotion('listening');
 $('bubble').textContent=greet();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
