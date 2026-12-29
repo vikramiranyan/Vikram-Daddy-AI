@@ -141,8 +141,14 @@ hi:{greet:()=>`${names()}, Papa aa gaya. Aao, hum baat karte hain, khelte hain a
  goodnight:()=>`Paas aao ${names()}. Papa kahani sunayega, phir hum soyenge. Aankhein band karo pyaaro.`,
  birthday:()=>`Tumhara janamdin 15 March hai, ${names()}. Tum 15 March 2021 ko paida hui. Woh Papa ka sabse khushi wala din hai!`}
 };
+const FESTIVAL_DAYS={'01-01':'New Year','2027-01-14':'Bhogi Pongal','2027-01-15':'Thai Pongal','2027-01-16':'Mattu Pongal','2027-01-17':'Kaanum Pongal'};
+function festivalToday(n){const p=x=>String(x).padStart(2,'0');return FESTIVAL_DAYS[n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate())]||FESTIVAL_DAYS[p(n.getMonth()+1)+'-'+p(n.getDate())]||null}
 function greet(){const n=new Date();
  if(n.getMonth()===2&&n.getDate()===15)return R[lang].birthday()+' Happy birthday, my darlings!';
+ const f=festivalToday(n);
+ if(f)return 'Happy '+f+', '+names()+'! Come, let us light the brass lamp, draw a kolam and celebrate together. Daddy is so proud of you both.';
+ const pongal=new Date(2027,0,15),days=Math.ceil((pongal-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);
+ if(days>0&&days<=20)return R[lang].greet()+' Pongal is coming in '+days+(days===1?' day':' days')+', my darlings — Thai Pongal on 15 January. We will wear veshti, draw kolam and say Pongalo Pongal together!';
  return R[lang].greet();}
 const SCENEFOR={talk:'home',story:'goodnight',learn:'study',play:'play',homework:'study',feelings:'home',festival:'festival',goodnight:'goodnight',birthday:'festival'};
 function respond(mode,text){
@@ -167,13 +173,13 @@ function listen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognit
   recog.onerror=()=>{listening=false;$('status').textContent='Tap 🎙 Talk to speak'};
   recog.onend=()=>{listening=false};
   recog.start();}catch(e){$('status').textContent='Tap 🎙 Talk to speak'}}
-function startTalking(){$('tap').style.display='none';talking=true;setScene(new Date().getHours()>=20||new Date().getHours()<5?'goodnight':'home');say(greet())}
+function startTalking(){$('tap').style.display='none';talking=true;setScene(festivalToday(new Date())?'festival':new Date().getHours()>=20||new Date().getHours()<5?'goodnight':'home');say(greet())}
 $('tapBtn').onclick=startTalking;
 $('mic').onclick=()=>{talking=true;$('tap').style.display='none';listen()};
 $('send').onclick=()=>{handle($('txt').value);$('txt').value=''};
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click()});
 // auto talking mode on open (browsers may require the one tap above)
-setScene(new Date().getHours()>=20||new Date().getHours()<5?'goodnight':'home');
+setScene(festivalToday(new Date())?'festival':new Date().getHours()>=20||new Date().getHours()<5?'goodnight':'home');
 $('bubble').textContent=greet();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
